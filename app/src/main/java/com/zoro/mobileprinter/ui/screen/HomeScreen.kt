@@ -621,8 +621,10 @@ private fun PrinterIllustration(modifier: Modifier) {
 fun SettingsDialog(
     monochrome: Boolean,
     copies: Int,
+    printPreview: Boolean,
     onMonochromeChange: (Boolean) -> Unit,
     onCopiesChange: (Int) -> Unit,
+    onPrintPreviewChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -641,6 +643,26 @@ fun SettingsDialog(
                     listOf(1, 2, 3).forEach { n ->
                         ChoiceChip("$n 份", copies == n, Modifier.weight(1f)) { onCopiesChange(n) }
                     }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("打印预览", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink)
+                        Text("先看 8 秒，无操作自动开始打印", fontSize = 12.sp, color = Muted)
+                    }
+                    Switch(
+                        checked = printPreview,
+                        onCheckedChange = onPrintPreviewChange,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = White,
+                            checkedTrackColor = Green,
+                            uncheckedThumbColor = White,
+                            uncheckedTrackColor = Color(0xFFCFDCD7),
+                        ),
+                    )
                 }
             }
         },

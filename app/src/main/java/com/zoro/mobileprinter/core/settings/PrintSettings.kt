@@ -42,12 +42,20 @@ class PrintSettings @Inject constructor(
             prefs.edit().putBoolean(KEY_PEER_SHARE, value).apply()
         }
 
+    /** 打印预览开关：默认开启，打印前先看 8 秒，无操作自动开始打印。 */
+    var printPreviewEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PRINT_PREVIEW, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_PRINT_PREVIEW, value).apply()
+        }
+
     companion object {
         private const val PREFS_NAME = "kuaiyin_print_settings"
         private const val KEY_MONOCHROME = "monochrome"
         private const val KEY_COPIES = "copies"
         private const val KEY_WEB_SERVER = "web_server_enabled"
         private const val KEY_PEER_SHARE = "peer_share_enabled"
+        private const val KEY_PRINT_PREVIEW = "print_preview_enabled"
         const val MAX_COPIES = 20
     }
 }

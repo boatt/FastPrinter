@@ -31,6 +31,7 @@ import com.zoro.mobileprinter.core.model.PrintJobStatus
 import com.zoro.mobileprinter.core.model.PrintOptions
 import com.zoro.mobileprinter.core.model.PrinterDevice
 import com.zoro.mobileprinter.core.model.PrinterProtocol
+import com.zoro.mobileprinter.core.preview.PrintPreviewGate
 import com.zoro.mobileprinter.core.render.AndroidDocumentRenderer
 import com.zoro.mobileprinter.core.usb.UsbPrinterManager
 import com.zoro.mobileprinter.data.db.PrintJobEntity
@@ -60,6 +61,7 @@ class PrintForegroundService : Service() {
     @Inject lateinit var usbManager: UsbPrinterManager
     @Inject lateinit var driverRegistry: DriverRegistry
     @Inject lateinit var renderer: AndroidDocumentRenderer
+    @Inject lateinit var previewGate: PrintPreviewGate
     @Inject lateinit var queueState: PrintQueueState
     @Inject lateinit var keepAlive: KeepAliveManager
 
@@ -81,10 +83,12 @@ class PrintForegroundService : Service() {
         when (intent?.action) {
             ACTION_CANCEL -> {
                 cancelRequested = true
+                previewGate.cancel()
                 updateNotification("正在取消当前任务…")
             }
             ACTION_CANCEL_ALL -> {
                 cancelRequested = true
+                previewGate.cancel()
                 updateNotification("正在取消所有待打印任务…")
                 scope.launch {
                     jobRepository.cancelAllActive()
@@ -93,6 +97,7 @@ class PrintForegroundService : Service() {
             }
             ACTION_STOP -> {
                 cancelRequested = true
+                previewGate.abort()
                 stopSelf()
             }
             else -> {
@@ -175,7 +180,10 @@ class PrintForegroundService : Service() {
                 val job = jobRepository.getPending().firstOrNull() ?: break
                 cancelRequested = false
                 activeJobId = job.id
-                executeJob(job)
+                // 打印前先看预览；8 秒无操作或用户点「立即打印」后才会进入实际出纸流程
+                if (previewGate.awaitApproval(job)) {
+                    executeJob(job)
+                }
                 activeJobId = null
             }
         } finally {
@@ -308,6 +316,7 @@ class PrintForegroundService : Service() {
 
     override fun onDestroy() {
         cancelRequested = true
+        previewGate.abort()
         keepAliveHandler.removeCallbacks(lockRefreshRunnable)
         keepAlive.releaseWakeLock(KeepAliveManager.OWNER_PRINT)
         scope.cancel()

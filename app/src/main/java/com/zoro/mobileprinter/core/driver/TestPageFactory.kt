@@ -32,6 +32,20 @@ object TestPageFactory {
         )
     }
 
+    /** 预览用缩略测试页：与真实测试页同内容，仅缩到小尺寸避免预览占内存。 */
+    fun previewBitmap(): Bitmap {
+        val full = sharedTestBitmap()
+        val scale = 960f / maxOf(full.width, full.height)
+        val small = Bitmap.createScaledBitmap(
+            full,
+            (full.width * scale).toInt().coerceAtLeast(1),
+            (full.height * scale).toInt().coerceAtLeast(1),
+            true,
+        )
+        full.recycle()
+        return small
+    }
+
     /** 一页大字号彩色测试页（A4，300dpi 画布，编码器按目标纸张等比缩放）。 */
     private fun sharedTestBitmap(): Bitmap {
         val bitmap = Bitmap.createBitmap(

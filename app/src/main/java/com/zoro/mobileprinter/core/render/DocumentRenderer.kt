@@ -26,6 +26,10 @@ import javax.inject.Singleton
 /** 文档 → 页位图 的统一渲染接口，下游编码器只消费位图或原始文件 Uri。 */
 interface DocumentRenderer {
     suspend fun render(uri: Uri, type: DocumentType, options: PrintOptions): PrintDocument
+
+    /** 仅渲染第一页并缩放到预览尺寸，避免多页文档预览耗时或占用过多内存。 */
+    suspend fun renderPreview(uri: Uri, type: DocumentType, options: PrintOptions): Bitmap? =
+        render(uri, type, options.copy(copies = 1, pageRange = "1")).pages.firstOrNull()?.bitmap
 }
 
 /**
@@ -48,6 +52,30 @@ class AndroidDocumentRenderer @Inject constructor(
                 )
             }
         }
+
+    override suspend fun renderPreview(
+        uri: Uri,
+        type: DocumentType,
+        options: PrintOptions,
+    ): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val first = render(uri, type, options.copy(copies = 1, pageRange = "1"))
+                .pages.firstOrNull()?.bitmap ?: return@runCatching null
+            val scale = minOf(
+                1f,
+                PREVIEW_MAX_SIDE.toFloat() / maxOf(first.width, first.height).coerceAtLeast(1),
+            )
+            if (scale >= 1f) {
+                first
+            } else {
+                val width = (first.width * scale).toInt().coerceAtLeast(1)
+                val height = (first.height * scale).toInt().coerceAtLeast(1)
+                val small = Bitmap.createScaledBitmap(first, width, height, true)
+                first.recycle()
+                small
+            }
+        }.getOrNull()
+    }
 
     private fun renderPdf(uri: Uri, options: PrintOptions): PrintDocument {
         val pfd: ParcelFileDescriptor = context.contentResolver.openFileDescriptor(uri, "r")
@@ -196,5 +224,6 @@ class AndroidDocumentRenderer @Inject constructor(
         private const val MAX_BITMAP_SIDE = 2600
         private const val MAX_PAGE_PIXELS = 8_000_000L
         private const val MAX_TEXT_BYTES = 256 * 1024
+        private const val PREVIEW_MAX_SIDE = 960
     }
 }

@@ -38,6 +38,7 @@ import com.zoro.mobileprinter.ui.screen.HomeScreen
 import com.zoro.mobileprinter.ui.screen.HomeState
 import com.zoro.mobileprinter.ui.screen.PeerIncomingDialog
 import com.zoro.mobileprinter.ui.screen.PeerShareDialog
+import com.zoro.mobileprinter.ui.screen.PrintPreviewDialog
 import com.zoro.mobileprinter.ui.screen.SettingsDialog
 import com.zoro.mobileprinter.ui.screen.SimpleInfoDialog
 import com.zoro.mobileprinter.ui.screen.WebPrintDialog
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
     private var webBannerDismissed by mutableStateOf(false)
     private var keepAliveOk by mutableStateOf(true)
     private var peerShareEnabled by mutableStateOf(false)
+    private var printPreviewEnabled by mutableStateOf(true)
     private val startedAt = System.currentTimeMillis()
 
     private val notificationPermission = registerForActivityResult(
@@ -127,6 +129,7 @@ class MainActivity : ComponentActivity() {
         monochrome = settings.monochrome
         copies = settings.copies
         peerShareEnabled = settings.peerShareEnabled
+        printPreviewEnabled = settings.printPreviewEnabled
         // 分享入口必须同步一次性消费 Intent，避免延迟期间 Activity 重建导致丢失
         handleIncomingShare(intent)
         val launchIntent = intent
@@ -169,6 +172,15 @@ class MainActivity : ComponentActivity() {
                         request = request,
                         onAccept = { vm.peerBus.decide(PeerDecision.ACCEPT) },
                         onReject = { vm.peerBus.decide(PeerDecision.REJECT) },
+                    )
+                }
+                // 打印预览页：所有打印入口统一先预览，8 秒无操作自动开始打印
+                val preview by vm.previewGate.pending.collectAsState()
+                preview?.let { request ->
+                    PrintPreviewDialog(
+                        request = request,
+                        onPrintNow = { vm.previewGate.confirm() },
+                        onCancel = { vm.previewGate.cancel() },
                     )
                 }
             }
@@ -379,6 +391,7 @@ class MainActivity : ComponentActivity() {
             DialogKind.SETTINGS -> SettingsDialog(
                 monochrome = monochrome,
                 copies = copies,
+                printPreview = printPreviewEnabled,
                 onMonochromeChange = {
                     monochrome = it
                     settings.monochrome = it
@@ -386,6 +399,10 @@ class MainActivity : ComponentActivity() {
                 onCopiesChange = {
                     copies = it
                     settings.copies = it
+                },
+                onPrintPreviewChange = {
+                    printPreviewEnabled = it
+                    settings.printPreviewEnabled = it
                 },
                 onDismiss = { dialog = DialogKind.NONE },
             )

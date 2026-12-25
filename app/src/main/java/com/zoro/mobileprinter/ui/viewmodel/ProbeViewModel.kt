@@ -11,6 +11,7 @@ import com.zoro.mobileprinter.core.model.ConnectionType
 import com.zoro.mobileprinter.core.model.DocumentType
 import com.zoro.mobileprinter.core.model.PrintErrorCode
 import com.zoro.mobileprinter.core.model.PrintJobStatus
+import com.zoro.mobileprinter.core.preview.PrintPreviewGate
 import com.zoro.mobileprinter.core.peer.PeerDiscovery
 import com.zoro.mobileprinter.core.peer.PeerIdentity
 import com.zoro.mobileprinter.core.peer.PeerTransferBus
@@ -42,6 +43,7 @@ class ProbeViewModel @Inject constructor(
     val usbManager: UsbPrinterManager,
     val driverRegistry: DriverRegistry,
     private val jobRepository: PrintJobRepository,
+    val previewGate: PrintPreviewGate,
     val queueState: PrintQueueState,
     val lanServer: LanPrintServer,
     val settings: PrintSettings,

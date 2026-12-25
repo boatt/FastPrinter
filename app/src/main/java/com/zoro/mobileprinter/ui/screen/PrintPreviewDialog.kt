@@ -49,7 +49,7 @@ import com.zoro.mobileprinter.core.preview.PreviewTiming
 import kotlinx.coroutines.delay
 
 /**
- * 打印预览页：显示首页内容、黑白/彩色与份数，8 秒无操作自动开始打印。
+ * 打印预览页：显示首页内容、黑白/彩色与份数，10 秒无操作自动开始打印。
  * 点「取消」或按返回键 / 点外部都视为取消，不会触发出纸。
  */
 @Composable

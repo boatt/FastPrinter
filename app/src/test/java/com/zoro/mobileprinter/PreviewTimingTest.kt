@@ -8,14 +8,14 @@ import org.junit.Test
 class PreviewTimingTest {
 
     @Test
-    fun autoPrintDelayIsEightSeconds() {
-        assertEquals(8_000L, PreviewTiming.AUTO_PRINT_DELAY_MS)
+    fun autoPrintDelayIsTenSeconds() {
+        assertEquals(10_000L, PreviewTiming.AUTO_PRINT_DELAY_MS)
     }
 
     @Test
     fun remainingMillisCountsDownAndClampsAtZero() {
         val deadline = 100_000L
-        assertEquals(8_000L, PreviewTiming.remainingMillis(deadline, 92_000L))
+        assertEquals(10_000L, PreviewTiming.remainingMillis(deadline, 90_000L))
         assertEquals(3_500L, PreviewTiming.remainingMillis(deadline, 96_500L))
         assertEquals(0L, PreviewTiming.remainingMillis(deadline, 100_000L))
         assertEquals(0L, PreviewTiming.remainingMillis(deadline, 108_000L))

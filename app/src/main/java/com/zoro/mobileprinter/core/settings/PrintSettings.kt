@@ -42,7 +42,7 @@ class PrintSettings @Inject constructor(
             prefs.edit().putBoolean(KEY_PEER_SHARE, value).apply()
         }
 
-    /** 打印预览开关：默认开启，打印前先看 8 秒，无操作自动开始打印。 */
+    /** 打印预览开关：默认开启，打印前先看 10 秒，无操作自动开始打印。 */
     var printPreviewEnabled: Boolean
         get() = prefs.getBoolean(KEY_PRINT_PREVIEW, true)
         set(value) {

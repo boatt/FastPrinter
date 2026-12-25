@@ -649,10 +649,13 @@ fun SettingsDialog(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("打印预览", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink)
-                        Text("先看 8 秒，无操作自动开始打印", fontSize = 12.sp, color = Muted)
-                    }
+                    Text(
+                        "打印预览",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Ink,
+                        modifier = Modifier.weight(1f),
+                    )
                     Switch(
                         checked = printPreview,
                         onCheckedChange = onPrintPreviewChange,

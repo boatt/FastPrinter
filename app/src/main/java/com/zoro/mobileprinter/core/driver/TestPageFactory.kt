@@ -3,6 +3,8 @@ package com.zoro.mobileprinter.core.driver
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Typeface
 import com.zoro.mobileprinter.core.driver.CanonPixmaEncoder
@@ -32,8 +34,11 @@ object TestPageFactory {
         )
     }
 
-    /** 预览用缩略测试页：与真实测试页同内容，仅缩到小尺寸避免预览占内存。 */
-    fun previewBitmap(): Bitmap {
+    /**
+     * 预览用缩略测试页：与真实测试页同内容，仅缩到小尺寸避免预览占内存。
+     * 黑白模式下按当前打印设置灰度化，保证测试页预览与普通文件预览颜色一致。
+     */
+    fun previewBitmap(monochrome: Boolean = false): Bitmap {
         val full = sharedTestBitmap()
         val scale = 960f / maxOf(full.width, full.height)
         val small = Bitmap.createScaledBitmap(
@@ -43,7 +48,16 @@ object TestPageFactory {
             true,
         )
         full.recycle()
-        return small
+        if (!monochrome) return small
+        val gray = Bitmap.createBitmap(small.width, small.height, Bitmap.Config.ARGB_8888)
+        gray.eraseColor(Color.WHITE)
+        val canvas = Canvas(gray)
+        val paint = Paint().apply {
+            colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+        }
+        canvas.drawBitmap(small, 0f, 0f, paint)
+        small.recycle()
+        return gray
     }
 
     /** 一页大字号彩色测试页（A4，300dpi 画布，编码器按目标纸张等比缩放）。 */

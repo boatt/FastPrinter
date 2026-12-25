@@ -180,7 +180,7 @@ class PrintForegroundService : Service() {
                 val job = jobRepository.getPending().firstOrNull() ?: break
                 cancelRequested = false
                 activeJobId = job.id
-                // 打印前先看预览；8 秒无操作或用户点「立即打印」后才会进入实际出纸流程
+                // 打印前先看预览；10 秒无操作或用户点「立即打印」后才会进入实际出纸流程
                 if (previewGate.awaitApproval(job)) {
                     executeJob(job)
                 }

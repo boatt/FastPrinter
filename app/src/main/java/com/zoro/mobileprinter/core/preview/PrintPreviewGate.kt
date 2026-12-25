@@ -26,7 +26,7 @@ import javax.inject.Singleton
 
 /** 纯计时逻辑，便于单元测试。 */
 object PreviewTiming {
-    const val AUTO_PRINT_DELAY_MS = 8_000L
+    const val AUTO_PRINT_DELAY_MS = 10_000L
 
     fun remainingMillis(deadlineAt: Long, now: Long = System.currentTimeMillis()): Long =
         (deadlineAt - now).coerceAtLeast(0L)
@@ -47,7 +47,7 @@ data class PreviewRequest(
  * 打印预览闸门：收口在打印服务执行任务之前，覆盖本地文件、测试页、
  * 微信分享、局域网网页与手机互传所有入口。
  *
- * 开启预览时先展示第一页预览并等待用户决定；8 秒无操作自动放行打印。
+ * 开启预览时先展示第一页预览并等待用户决定；10 秒无操作自动放行打印。
  * 计时器由闸门自身持有，即使 Activity 不在前台或锁屏也不会卡住队列。
  */
 @Singleton
@@ -108,7 +108,7 @@ class PrintPreviewGate @Inject constructor(
         return approved
     }
 
-    /** 用户点「立即打印」或 8 秒超时自动触发。 */
+    /** 用户点「立即打印」或 10 秒超时自动触发。 */
     fun confirm() {
         synchronized(this) { decision?.complete(true); Unit }
     }
@@ -133,7 +133,7 @@ class PrintPreviewGate @Inject constructor(
 
     private suspend fun renderPreview(job: PrintJobEntity): Bitmap? {
         if (job.fileName == PrintForegroundService.BUILTIN_TEST_PAGE) {
-            return TestPageFactory.previewBitmap()
+            return TestPageFactory.previewBitmap(monochrome = job.grayscale)
         }
         val uri = job.fileUri?.let { Uri.parse(it) } ?: return null
         val type = runCatching { DocumentType.valueOf(job.fileType) }

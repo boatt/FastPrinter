@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
                         onReject = { vm.peerBus.decide(PeerDecision.REJECT) },
                     )
                 }
-                // 打印预览页：所有打印入口统一先预览，8 秒无操作自动开始打印
+                // 打印预览页：所有打印入口统一先预览，10 秒无操作自动开始打印
                 val preview by vm.previewGate.pending.collectAsState()
                 preview?.let { request ->
                     PrintPreviewDialog(

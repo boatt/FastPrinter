@@ -1,0 +1,53 @@
+package com.zoro.mobileprinter.core.settings
+
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** 打印偏好持久化：颜色、份数、网页打印与手机互传开关在重启 App / 手机后保持不变。 */
+@Singleton
+class PrintSettings @Inject constructor(
+    @ApplicationContext context: Context,
+) {
+
+    private val prefs = context.applicationContext.getSharedPreferences(
+        PREFS_NAME,
+        Context.MODE_PRIVATE,
+    )
+
+    var monochrome: Boolean
+        get() = prefs.getBoolean(KEY_MONOCHROME, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_MONOCHROME, value).apply()
+        }
+
+    var copies: Int
+        get() = prefs.getInt(KEY_COPIES, 1).coerceIn(1, MAX_COPIES)
+        set(value) {
+            prefs.edit().putInt(KEY_COPIES, value.coerceIn(1, MAX_COPIES)).apply()
+        }
+
+    /** 网页打印开关：开启后锁屏、重启都尽量自动恢复，用户主动关闭才清除。 */
+    var webServerEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WEB_SERVER, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_WEB_SERVER, value).apply()
+        }
+
+    /** 手机互传开关：默认关闭避免无谓耗电；打开过一次后锁屏/开机自动恢复，可随时关闭。 */
+    var peerShareEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PEER_SHARE, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_PEER_SHARE, value).apply()
+        }
+
+    companion object {
+        private const val PREFS_NAME = "kuaiyin_print_settings"
+        private const val KEY_MONOCHROME = "monochrome"
+        private const val KEY_COPIES = "copies"
+        private const val KEY_WEB_SERVER = "web_server_enabled"
+        private const val KEY_PEER_SHARE = "peer_share_enabled"
+        const val MAX_COPIES = 20
+    }
+}

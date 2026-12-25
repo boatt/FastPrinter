@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">快印</string>
+    <string name="channel_print">快印打印服务</string>
+    <string name="channel_print_desc">保持 USB 连接并执行后台打印任务</string>
+    <string name="notification_title">快印打印服务运行中</string>
+</resources>

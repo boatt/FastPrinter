@@ -1,0 +1,30 @@
+FastPrinter (快印) - Android USB OTG Mobile Printing
+
+Copyright © 2026 by zhoutao and the FastPrinter contributors.
+
+This software is licensed under the Apache License, Version 2.0 with an
+exception to allow linking against GPL2/LGPL2 software (like older versions
+of CUPS). See the files "LICENSE" and "NOTICE" for more information.
+
+Factual printer model data
+--------------------------
+
+app/src/main/assets/gutenprint_catalog.tsv contains factual printer model
+fields (family, manufacturer, model name, driver family, IEEE 1284 device ID)
+extracted from the public printer catalog XML of Gutenprint
+(https://gutenprint.sourceforge.io/), Copyright © Gutenprint contributors,
+licensed under the GNU General Public License, version 2 or later.
+No Gutenprint source code is included in this software.
+
+Attribution format
+------------------
+
+The license and attribution format of this project follows the "LEGAL STUFF"
+notice of the Gutenprint Printer Application:
+https://github.com/OpenPrinting/gutenprint-printer-app
+
+The Gutenprint Printer Application is Copyright © 2020 by Till Kamppeter.
+It is derived from the HP PCL Printer Application, a first working model of
+a raster Printer Application using PAPPL. It is available here:
+https://github.com/michaelrsweet/hp-printer-app
+The HP PCL Printer Application is Copyright © 2019-2020 by Michael R Sweet.

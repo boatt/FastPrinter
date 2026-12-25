@@ -168,7 +168,7 @@ class DriverArchitectureTest {
                 it.name.contains("MG2500") && it.level == CompatibleLevel.VERIFIED
             },
         )
-        val dyeSub = groups.first { it.title.contains("热升华") }
+        val dyeSub = groups.first { it.titleRes == com.zoro.mobileprinter.R.string.group_dyesub_title }
         assertEquals(CompatibleLevel.CATALOG, catalog.levelOf(dyeSub.models.first().let { e ->
             catalog.search(e.name).first { it.driverFamily == DriverFamily.DYESUB }
         }))

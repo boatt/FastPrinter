@@ -1,5 +1,6 @@
 package com.zoro.mobileprinter
 
+import com.zoro.mobileprinter.R
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -25,9 +26,11 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import com.zoro.mobileprinter.core.model.PrintErrorCode
 import com.zoro.mobileprinter.core.model.PrintJobStatus
 import com.zoro.mobileprinter.core.peer.PeerDecision
 import com.zoro.mobileprinter.core.peer.PeerDevice
+import com.zoro.mobileprinter.core.i18n.LocaleHelper
 import com.zoro.mobileprinter.core.settings.PrintSettings
 import com.zoro.mobileprinter.core.share.SharedFileImporter
 import com.zoro.mobileprinter.data.db.PrintJobEntity
@@ -39,7 +42,7 @@ import com.zoro.mobileprinter.ui.screen.HomeState
 import com.zoro.mobileprinter.ui.screen.PeerIncomingDialog
 import com.zoro.mobileprinter.ui.screen.PeerShareDialog
 import com.zoro.mobileprinter.ui.screen.PrintPreviewDialog
-import com.zoro.mobileprinter.ui.screen.SettingsDialog
+import com.zoro.mobileprinter.ui.screen.SettingsPage
 import com.zoro.mobileprinter.ui.screen.SimpleInfoDialog
 import com.zoro.mobileprinter.ui.screen.WebPrintDialog
 import com.zoro.mobileprinter.ui.theme.MobilePrinterTheme
@@ -52,7 +55,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
-private enum class DialogKind { NONE, HELP, SETTINGS, DEVICE, WEB, PEER }
+private const val KEY_SHOW_SETTINGS = "show_settings"
+
+private enum class DialogKind { NONE, HELP, DEVICE, WEB, PEER }
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -63,17 +68,19 @@ class MainActivity : ComponentActivity() {
     private var monochrome by mutableStateOf(true)
     private var copies by mutableStateOf(1)
     private var dialog by mutableStateOf(DialogKind.NONE)
+    private var showSettings by mutableStateOf(false)
     private var peerTarget by mutableStateOf<PeerDevice?>(null)
     private var showHistory by mutableStateOf(false)
     private var showDiagnose by mutableStateOf(false)
     private var lastRequestedDevice by mutableStateOf<String?>(null)
     // 记录已展示过结果的最后一条任务，避免同一条 SUCCESS 反复提示
     private var shownResultJobId by mutableLongStateOf(-1L)
-    private var dismissedVmMessage by mutableStateOf<String?>(null)
+    private var dismissedVmMessage by mutableStateOf<ProbeViewModel.UserMessage?>(null)
     private var webBannerDismissed by mutableStateOf(false)
     private var keepAliveOk by mutableStateOf(true)
     private var peerShareEnabled by mutableStateOf(false)
     private var printPreviewEnabled by mutableStateOf(true)
+    private var languageTag by mutableStateOf("zh-CN")
     private val startedAt = System.currentTimeMillis()
 
     private val notificationPermission = registerForActivityResult(
@@ -102,7 +109,7 @@ class MainActivity : ComponentActivity() {
         val name = describeName(uri)
         val mime = contentResolver.getType(uri).orEmpty()
         vm.peerBus.setSendingTo(device.name)
-        Toast.makeText(this, "正在发送到 ${device.name}…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_peer_sending, device.name), Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -117,19 +124,25 @@ class MainActivity : ComponentActivity() {
             vm.peerBus.setSendingTo(null)
             val text = result.fold(
                 onSuccess = { it.message },
-                onFailure = { "发送失败：${it.message ?: "网络异常"}" },
+                onFailure = { getString(R.string.toast_send_failed, it.message ?: getString(R.string.toast_network_error)) },
             )
             Toast.makeText(this@MainActivity, text, Toast.LENGTH_SHORT).show()
         }
     }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LocaleHelper.apply(base, PrintSettings(base).language))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showSettings = savedInstanceState?.getBoolean(KEY_SHOW_SETTINGS) == true
         settings = PrintSettings(this)
         monochrome = settings.monochrome
         copies = settings.copies
         peerShareEnabled = settings.peerShareEnabled
         printPreviewEnabled = settings.printPreviewEnabled
+        languageTag = settings.language
         // 分享入口必须同步一次性消费 Intent，避免延迟期间 Activity 重建导致丢失
         handleIncomingShare(intent)
         val launchIntent = intent
@@ -138,6 +151,30 @@ class MainActivity : ComponentActivity() {
                 val devices by vm.devices.collectAsState()
                 val connection by vm.connection.collectAsState()
                 when {
+                    showSettings -> SettingsPage(
+                        monochrome = monochrome,
+                        copies = copies,
+                        printPreview = printPreviewEnabled,
+                        languageTag = languageTag,
+                        onMonochromeChange = {
+                            monochrome = it
+                            settings.monochrome = it
+                        },
+                        onCopiesChange = {
+                            copies = it
+                            settings.copies = it
+                        },
+                        onPrintPreviewChange = {
+                            printPreviewEnabled = it
+                            settings.printPreviewEnabled = it
+                        },
+                        onLanguageChange = { tag ->
+                            settings.language = tag
+                            languageTag = tag
+                            recreate()
+                        },
+                        onBack = { showSettings = false },
+                    )
                     showHistory -> HistoryScreen(
                         jobs = vm.jobs.collectAsState(initial = emptyList()).value,
                         onBack = { showHistory = false },
@@ -187,6 +224,11 @@ class MainActivity : ComponentActivity() {
         }
         // 首帧提交后再做权限弹窗、USB 枚举、服务恢复与机型目录预热，缩短冷启动关键路径
         window.decorView.post { runStartupTasks(launchIntent) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_SHOW_SETTINGS, showSettings)
     }
 
     private fun runStartupTasks(intent: Intent?) {
@@ -249,7 +291,7 @@ class MainActivity : ComponentActivity() {
         intent.data = null
         intent.removeExtra(Intent.EXTRA_STREAM)
         if (uris.isEmpty()) return
-        Toast.makeText(this, "已收到文件，正在加入打印…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_received_file), Toast.LENGTH_SHORT).show()
         vm.importSharedFiles(uris, monochrome, copies)
     }
 
@@ -257,10 +299,10 @@ class MainActivity : ComponentActivity() {
         contentResolver.query(uri, null, null, null, null)?.use { cursor ->
             val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (cursor.moveToFirst() && idx >= 0) {
-                return cursor.getString(idx) ?: "文件"
+                return cursor.getString(idx) ?: getString(R.string.default_file_name)
             }
         }
-        return "文件"
+        return getString(R.string.default_file_name)
     }
 
     @Composable
@@ -300,7 +342,7 @@ class MainActivity : ComponentActivity() {
             devices.firstOrNull { it.name == connection?.deviceName }?.displayName
                 ?: authorizedDevice?.displayName
                 ?: "Canon MG2500 series"
-        } else "还没有连接打印机"
+        } else getString(R.string.home_no_printer)
 
         val todayStart = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
@@ -315,13 +357,10 @@ class MainActivity : ComponentActivity() {
         val resultMessage = if (
             latestJob != null && latestJob.id > shownResultJobId && latestJob.isTerminal()
         ) {
-            translateJobResult(latestJob.status, latestJob.errorMessage)
+            translateJobResult(latestJob.status, latestJob.errorCode)
         } else null
-        val transientVmMessage = vmMessage?.takeIf { it != dismissedVmMessage }
-        val message = resultMessage ?: transientVmMessage?.takeIf {
-            activeJob != null || it.contains("失败") || it.contains("拒绝") || it.contains("取消") ||
-                it.contains("暂不支持") || it.contains("已连接") || it.contains("已开启")
-        }
+        val transientVmMessage = vmMessage?.takeIf { it.show && it != dismissedVmMessage }
+        val message = resultMessage ?: transientVmMessage?.text
 
         // 识别到 USB 打印机但型号/驱动不匹配（非 Canon MG2500 04A9:176D）
         val unsupportedPrinter = devices.firstOrNull { d ->
@@ -340,8 +379,7 @@ class MainActivity : ComponentActivity() {
             state = HomeState(
                 connected = connected,
                 printerName = printerName,
-                connectionText = if (connected) "USB OTG 已连接" else "插上 USB 线后会自动连接",
-                statusLabel = deviceStatus.label,
+                connectionText = if (connected) getString(R.string.home_usb_connected) else getString(R.string.home_plug_usb),
                 deviceStatus = deviceStatus,
                 todayPages = todayPages,
                 message = message,
@@ -356,7 +394,7 @@ class MainActivity : ComponentActivity() {
             ) },
             onTestPage = { vm.printTestPage(monochrome, copies) },
             onHelp = { dialog = DialogKind.HELP },
-            onSettings = { dialog = DialogKind.SETTINGS },
+            onSettings = { showSettings = true },
             onDeviceInfo = { dialog = DialogKind.DEVICE },
             onDiagnose = { showDiagnose = true },
             onHistory = { showHistory = true },
@@ -380,43 +418,23 @@ class MainActivity : ComponentActivity() {
         when (dialog) {
             DialogKind.NONE -> Unit
             DialogKind.HELP -> SimpleInfoDialog(
-                title = "怎么打印？",
-                body = "1. 用 OTG 转接头把手机和打印机连起来\n" +
-                    "2. 打开打印机电源，等屏幕上显示「打印就绪」\n" +
-                    "3. 点「打印测试页」试试，或者点「文件打印」选一张图片 / PDF\n" +
-                    "4. 微信里的文件：点右上角「…」→「用其他应用打开」→ 选「快印」，就会直接打印\n" +
-                    "5. 另一台手机：两部手机都打开快印、连同一个 Wi-Fi，没连打印机的手机点「手机互传」选对方发文件；对方 10 秒不操作会自动接受并打印",
-                onDismiss = { dialog = DialogKind.NONE },
-            )
-            DialogKind.SETTINGS -> SettingsDialog(
-                monochrome = monochrome,
-                copies = copies,
-                printPreview = printPreviewEnabled,
-                onMonochromeChange = {
-                    monochrome = it
-                    settings.monochrome = it
-                },
-                onCopiesChange = {
-                    copies = it
-                    settings.copies = it
-                },
-                onPrintPreviewChange = {
-                    printPreviewEnabled = it
-                    settings.printPreviewEnabled = it
-                },
+                title = getString(R.string.help_title),
+                body = listOf(
+                    R.string.help_1, R.string.help_2, R.string.help_3, R.string.help_4, R.string.help_5,
+                ).joinToString("\n") { getString(it) },
                 onDismiss = { dialog = DialogKind.NONE },
             )
             DialogKind.DEVICE -> SimpleInfoDialog(
-                title = "打印机连接",
+                title = getString(R.string.toast_printer_connected),
                 body = if (connected) {
-                    "已找到 $printerName，可以开始打印啦。\n如果不出纸，请检查打印机是否开机、是否放了纸。"
+                    getString(R.string.toast_found_printer, printerName)
                 } else {
-                    "还没有找到打印机。\n请把 OTG 转接头插到手机，再用 USB 线连接打印机并开机。"
+                    getString(R.string.toast_no_printer)
                 },
-                confirmLabel = "好",
+                confirmLabel = getString(R.string.ok),
                 onDismiss = { dialog = DialogKind.NONE },
                 extraAction = { dialog = DialogKind.NONE; handleUsbIntent(null) },
-                extraLabel = "重新查找",
+                extraLabel = getString(R.string.rescan),
             )
             DialogKind.WEB -> WebPrintDialog(
                 enabled = webServerOn,
@@ -431,7 +449,7 @@ class MainActivity : ComponentActivity() {
                         runCatching {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
                         }.onFailure {
-                            Toast.makeText(this, "没有找到浏览器", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, getString(R.string.toast_no_browser), Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -445,7 +463,7 @@ class MainActivity : ComponentActivity() {
                     runCatching {
                         startActivity(intent)
                     }.onFailure {
-                        Toast.makeText(this, "请到系统设置 → 应用管理 → 快印，允许后台运行", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, getString(R.string.toast_background_hint), Toast.LENGTH_LONG).show()
                     }
                 },
                 onDismiss = { dialog = DialogKind.NONE },
@@ -475,7 +493,7 @@ class MainActivity : ComponentActivity() {
         settings.peerShareEnabled = enabled
         if (enabled) {
             runCatching { PeerShareService.start(this) }
-                .onFailure { Toast.makeText(this, "开启手机互传失败，请重试", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(this, getString(R.string.toast_peer_failed), Toast.LENGTH_SHORT).show() }
         } else {
             PeerShareService.stop(this)
         }
@@ -484,23 +502,24 @@ class MainActivity : ComponentActivity() {
     private fun copyWebAddress() {
         val address = vm.webAddress.value
         if (address == null) {
-            Toast.makeText(this, "正在获取局域网地址…", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.web_getting_address), Toast.LENGTH_SHORT).show()
             return
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("网页打印地址", address))
-        Toast.makeText(this, "地址已复制：$address", Toast.LENGTH_SHORT).show()
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.toast_web_address), address))
+        Toast.makeText(this, getString(R.string.toast_copied, address), Toast.LENGTH_SHORT).show()
     }
 
-    private fun translateJobResult(status: String, error: String?): String = when (status) {
-        PrintJobStatus.SUCCESS.name -> "打印完成，请取走纸张"
-        PrintJobStatus.CANCELLED.name -> "已取消打印"
-        PrintJobStatus.FAILED.name -> when {
-            error.orEmpty().contains("权限") -> "请在弹窗中允许连接 USB 设备，然后再试一次"
-            error.orEmpty().contains("断开") || error.orEmpty().contains("未检测") ->
-                "打印机好像断开了，请检查 OTG 线和打印机电源"
-            error.orEmpty().contains("超时") -> "发送超时，请重新插拔 USB 线再试"
-            else -> "这次打印没成功，请检查打印机是否开机、有纸，再试一次"
+    private fun translateJobResult(status: String, errorCode: String): String = when (status) {
+        PrintJobStatus.SUCCESS.name -> getString(R.string.toast_print_done)
+        PrintJobStatus.CANCELLED.name -> getString(R.string.toast_print_cancelled)
+        PrintJobStatus.FAILED.name -> when (runCatching { PrintErrorCode.valueOf(errorCode) }.getOrDefault(PrintErrorCode.UNKNOWN)) {
+            PrintErrorCode.USB_PERMISSION_DENIED, PrintErrorCode.PERMISSION_MISSING -> getString(R.string.hist_error_permission)
+            PrintErrorCode.DEVICE_DISCONNECTED, PrintErrorCode.PRINTER_OFFLINE, PrintErrorCode.PAPER_OUT ->
+                getString(R.string.hist_error_disconnected)
+            PrintErrorCode.SEND_TIMEOUT -> getString(R.string.hist_error_timeout)
+            PrintErrorCode.INTERFACE_BUSY -> getString(R.string.hist_error_busy)
+            else -> getString(R.string.hist_error_failed)
         }
         else -> ""
     }

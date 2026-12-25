@@ -1,5 +1,7 @@
 package com.zoro.mobileprinter.ui.screen
 
+import com.zoro.mobileprinter.R
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zoro.mobileprinter.core.model.PrintErrorCode
 import com.zoro.mobileprinter.core.model.PrintJobStatus
 import com.zoro.mobileprinter.data.db.PrintJobEntity
 import com.zoro.mobileprinter.service.PrintForegroundService
@@ -56,8 +60,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class HistoryFilter(val label: String) {
-    ALL("全部"), PENDING("待打印"), ACTIVE("打印中"), DONE("已完成"), FAILED("失败"),
+private enum class HistoryFilter(@param:StringRes val labelRes: Int) {
+    ALL(R.string.hist_all), PENDING(R.string.hist_pending), ACTIVE(R.string.hist_printing), DONE(R.string.hist_done), FAILED(R.string.hist_failed),
 }
 
 private val Bg = Color(0xFFF4F8F7)
@@ -107,35 +111,35 @@ fun HistoryScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "返回", onBack)
+            CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), onBack)
             Spacer(Modifier.width(12.dp))
-            Text("打印记录", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text(stringResource(R.string.hist_title), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Ink)
             Spacer(Modifier.weight(1f))
             if (filter == HistoryFilter.PENDING) {
                 if (queueCount > 0) {
                     TextButton(onClick = onCancelAllPending) {
                         Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp), tint = Red)
                         Spacer(Modifier.width(4.dp))
-                        Text("一键取消", fontSize = 14.sp, color = Red)
+                        Text(stringResource(R.string.hist_cancel_all), fontSize = 14.sp, color = Red)
                     }
                 }
             } else if (doneCount + failedCount > 0) {
                 TextButton(onClick = onClearFinished) {
-                    Text("清空记录", fontSize = 14.sp, color = Muted)
+                    Text(stringResource(R.string.hist_clear), fontSize = 14.sp, color = Muted)
                 }
             }
         }
 
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(HistoryFilter.ALL.label, filter == HistoryFilter.ALL, Modifier.weight(1f)) { filter = HistoryFilter.ALL }
-            FilterChip("待打印 $waitingCount", filter == HistoryFilter.PENDING, Modifier.weight(1f)) { filter = HistoryFilter.PENDING }
-            FilterChip("打印中 $printingCount", filter == HistoryFilter.ACTIVE, Modifier.weight(1f)) { filter = HistoryFilter.ACTIVE }
+            FilterChip(stringResource(HistoryFilter.ALL.labelRes), filter == HistoryFilter.ALL, Modifier.weight(1f)) { filter = HistoryFilter.ALL }
+            FilterChip(stringResource(R.string.hist_tab_pending, waitingCount), filter == HistoryFilter.PENDING, Modifier.weight(1f)) { filter = HistoryFilter.PENDING }
+            FilterChip(stringResource(R.string.hist_tab_printing, printingCount), filter == HistoryFilter.ACTIVE, Modifier.weight(1f)) { filter = HistoryFilter.ACTIVE }
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip("已完成 $doneCount", filter == HistoryFilter.DONE, Modifier.weight(1f)) { filter = HistoryFilter.DONE }
-            FilterChip("失败 $failedCount", filter == HistoryFilter.FAILED, Modifier.weight(1f)) { filter = HistoryFilter.FAILED }
+            FilterChip(stringResource(R.string.hist_tab_done, doneCount), filter == HistoryFilter.DONE, Modifier.weight(1f)) { filter = HistoryFilter.DONE }
+            FilterChip(stringResource(R.string.hist_tab_failed, failedCount), filter == HistoryFilter.FAILED, Modifier.weight(1f)) { filter = HistoryFilter.FAILED }
             Spacer(Modifier.weight(1f))
         }
 
@@ -154,14 +158,14 @@ fun HistoryScreen(
                     Icon(Icons.Rounded.History, contentDescription = null, tint = MintStart, modifier = Modifier.size(56.dp))
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        if (filter == HistoryFilter.PENDING) "没有等待打印的文件" else "这里还没有记录",
+                        if (filter == HistoryFilter.PENDING) stringResource(R.string.hist_no_pending) else stringResource(R.string.hist_empty),
                         fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Ink,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         when (filter) {
-                            HistoryFilter.PENDING -> "一次选多个文件时，排队等待的会显示在这里"
-                            else -> "打印一次文件或测试页后就会出现啦"
+                            HistoryFilter.PENDING -> stringResource(R.string.hist_pending_hint)
+                            else -> stringResource(R.string.hist_empty_hint)
                         },
                         fontSize = 14.sp, color = Muted,
                     )
@@ -193,15 +197,15 @@ private fun JobRecordCard(
     val status = runCatching { PrintJobStatus.valueOf(job.status) }
         .getOrDefault(PrintJobStatus.FAILED)
     val statusInfo: Triple<String, Color, ImageVector> = when (status) {
-        PrintJobStatus.SUCCESS -> Triple("已完成", Green, Icons.Rounded.CheckCircle)
-        PrintJobStatus.FAILED -> Triple("失败", Red, Icons.Rounded.ErrorOutline)
-        PrintJobStatus.CANCELLED -> Triple("已取消", Muted, Icons.Rounded.Close)
-        PrintJobStatus.PENDING, PrintJobStatus.WAITING_PRINTER -> Triple("等待中", Amber, Icons.Rounded.Schedule)
-        else -> Triple("打印中", Blue, Icons.Rounded.Schedule)
+        PrintJobStatus.SUCCESS -> Triple(stringResource(R.string.hist_done), Green, Icons.Rounded.CheckCircle)
+        PrintJobStatus.FAILED -> Triple(stringResource(R.string.hist_failed), Red, Icons.Rounded.ErrorOutline)
+        PrintJobStatus.CANCELLED -> Triple(stringResource(R.string.hist_cancelled), Muted, Icons.Rounded.Close)
+        PrintJobStatus.PENDING, PrintJobStatus.WAITING_PRINTER -> Triple(stringResource(R.string.hist_waiting), Amber, Icons.Rounded.Schedule)
+        else -> Triple(stringResource(R.string.hist_printing), Blue, Icons.Rounded.Schedule)
     }
     val (label, color, icon) = statusInfo
     val title = if (job.fileName == PrintForegroundService.BUILTIN_TEST_PAGE) {
-        "测试页"
+        stringResource(R.string.hist_test_page)
     } else job.fileName
 
     Card(
@@ -226,7 +230,7 @@ private fun JobRecordCard(
                     Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "${timeFormat.format(Date(job.createdAt))}  ·  ${job.copies} 份",
+                        stringResource(R.string.hist_item_meta, timeFormat.format(Date(job.createdAt)), job.copies),
                         fontSize = 13.sp,
                         color = Muted,
                     )
@@ -243,7 +247,7 @@ private fun JobRecordCard(
 
             if (status == PrintJobStatus.FAILED || status == PrintJobStatus.CANCELLED) {
                 Spacer(Modifier.height(10.dp))
-                Text(friendlyError(job.errorMessage, status), fontSize = 14.sp, color = if (status == PrintJobStatus.FAILED) Red else Muted)
+                Text(friendlyError(job.errorCode, status), fontSize = 14.sp, color = if (status == PrintJobStatus.FAILED) Red else Muted)
             }
 
             Spacer(Modifier.height(10.dp))
@@ -251,19 +255,19 @@ private fun JobRecordCard(
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (job.isActive()) {
-                    TextButton(onClick = onCancel) { Text("取消打印", fontSize = 14.sp, color = Amber) }
+                    TextButton(onClick = onCancel) { Text(stringResource(R.string.hist_cancel), fontSize = 14.sp, color = Amber) }
                 } else {
                     TextButton(onClick = onRetry) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = Green)
                             Spacer(Modifier.width(4.dp))
-                            Text("再打一次", fontSize = 14.sp, color = Green)
+                            Text(stringResource(R.string.hist_reprint), fontSize = 14.sp, color = Green)
                         }
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "删除记录", tint = Muted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.hist_delete), tint = Muted, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -299,13 +303,15 @@ private fun PrintJobEntity.isPrinting(): Boolean = status in setOf(
 
 private fun PrintJobEntity.isActive(): Boolean = isWaiting() || isPrinting()
 
-private fun friendlyError(error: String?, status: PrintJobStatus): String =
-    if (status == PrintJobStatus.CANCELLED) "已取消这次打印"
-    else when {
-        error.orEmpty().contains("权限") -> "请在弹窗中允许连接 USB 设备，然后再试一次"
-        error.orEmpty().contains("断开") || error.orEmpty().contains("未检测") ->
-            "打印机好像断开了，请检查 OTG 线和打印机电源"
-        error.orEmpty().contains("超时") -> "发送超时，请重新插拔 USB 线再试"
-        error.orEmpty().contains("占用") -> "其他打印 App 正在使用打印机，请先关闭它"
-        else -> "这次打印没成功，请检查打印机是否开机、有纸，再试一次"
+@Composable
+private fun friendlyError(errorCode: String, status: PrintJobStatus): String {
+    if (status == PrintJobStatus.CANCELLED) return stringResource(R.string.hist_cancelled_msg)
+    return when (runCatching { PrintErrorCode.valueOf(errorCode) }.getOrDefault(PrintErrorCode.UNKNOWN)) {
+        PrintErrorCode.USB_PERMISSION_DENIED, PrintErrorCode.PERMISSION_MISSING -> stringResource(R.string.hist_error_permission)
+        PrintErrorCode.DEVICE_DISCONNECTED, PrintErrorCode.PRINTER_OFFLINE, PrintErrorCode.PAPER_OUT ->
+            stringResource(R.string.hist_error_disconnected)
+        PrintErrorCode.SEND_TIMEOUT -> stringResource(R.string.hist_error_timeout)
+        PrintErrorCode.INTERFACE_BUSY -> stringResource(R.string.hist_error_busy)
+        else -> stringResource(R.string.hist_error_failed)
     }
+}

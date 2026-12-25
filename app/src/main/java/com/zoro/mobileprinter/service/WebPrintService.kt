@@ -59,7 +59,7 @@ class WebPrintService : Service() {
         }
         if (!hasForegroundPermission()) {
             Log.w(TAG, "缺少前台服务权限，无法开启网页打印")
-            lanServer.reportError("无法开启网页打印：缺少前台服务权限")
+            lanServer.reportError(getString(R.string.web_notif_no_perm))
             stopSelf()
             return START_NOT_STICKY
         }
@@ -78,10 +78,10 @@ class WebPrintService : Service() {
 
         // 前台化失败时只关闭网页服务，绝不让整个 App 进程崩溃
         val foregroundOk = runCatching {
-            startAsForeground(lanServer.address.value ?: "端口 $port")
+            startAsForeground(lanServer.address.value ?: getString(R.string.web_notif_port, port))
         }.onFailure {
             Log.e(TAG, "startForeground failed", it)
-            lanServer.reportError("无法开启网页打印：${it.message}")
+            lanServer.reportError(getString(R.string.web_notif_error, it.message.orEmpty()))
             lanServer.stop()
             releaseKeepAlive()
         }.isSuccess
@@ -160,12 +160,12 @@ class WebPrintService : Service() {
         )
         return NotificationCompat.Builder(this, MobilePrinterApp.CHANNEL_PRINT)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("网页打印已开启")
-            .setContentText("同一 Wi-Fi 打开 $address")
-            .setSubText("锁屏时仍可打印")
+            .setContentTitle(getString(R.string.web_notif_title))
+            .setContentText(getString(R.string.web_notif_text, address))
+            .setSubText(getString(R.string.web_notif_sub))
             .setOngoing(true)
             .setContentIntent(openIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "关闭", stopIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.close), stopIntent)
             .build()
     }
 

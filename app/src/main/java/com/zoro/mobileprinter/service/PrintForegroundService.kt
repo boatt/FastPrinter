@@ -84,12 +84,12 @@ class PrintForegroundService : Service() {
             ACTION_CANCEL -> {
                 cancelRequested = true
                 previewGate.cancel()
-                updateNotification("正在取消当前任务…")
+                updateNotification(getString(R.string.notif_cancelling))
             }
             ACTION_CANCEL_ALL -> {
                 cancelRequested = true
                 previewGate.cancel()
-                updateNotification("正在取消所有待打印任务…")
+                updateNotification(getString(R.string.notif_cancelling_all))
                 scope.launch {
                     jobRepository.cancelAllActive()
                     if (jobRepository.getPending().isEmpty()) stopSelf()
@@ -138,12 +138,12 @@ class PrintForegroundService : Service() {
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            buildNotification("打印服务就绪"),
+            buildNotification(getString(R.string.notif_ready)),
             if (Build.VERSION.SDK_INT >= 34) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             } else 0,
         )
-        queueState.update(ServiceState(running = true, message = "打印服务就绪"))
+        queueState.update(ServiceState(running = true, message = getString(R.string.notif_ready)))
     }
 
     private fun buildNotification(text: String): Notification {
@@ -161,11 +161,11 @@ class PrintForegroundService : Service() {
         )
         return NotificationCompat.Builder(this, MobilePrinterApp.CHANNEL_PRINT)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(getString(R.string.notification_title))
+            .setContentTitle(getString(R.string.notif_title))
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(contentIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "取消任务", cancelIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.notif_cancel_action), cancelIntent)
             .build()
     }
 
@@ -190,7 +190,7 @@ class PrintForegroundService : Service() {
             cancelRequested = false
             activeJobId = null
             keepAliveHandler.removeCallbacks(lockRefreshRunnable)
-            queueState.update(ServiceState(running = false, message = "打印服务已空闲"))
+            queueState.update(ServiceState(running = false, message = getString(R.string.notif_idle)))
             stopSelf()
         }
     }
@@ -199,7 +199,7 @@ class PrintForegroundService : Service() {
         var driver: com.zoro.mobileprinter.core.driver.PrinterDriver? = null
         try {
             jobRepository.updateState(job.id, PrintJobStatus.CONNECTING, 5)
-            updateNotification("正在连接打印机…")
+            updateNotification(getString(R.string.notif_connecting))
 
             val protocol = runCatching { PrinterProtocol.valueOf(job.protocol) }
                 .getOrDefault(PrinterProtocol.UNKNOWN)
@@ -210,7 +210,7 @@ class PrintForegroundService : Service() {
                     job.id,
                     PrintJobStatus.FAILED,
                     errorCode = PrintErrorCode.MISSING_DRIVER,
-                    errorMessage = "未找到协议 ${protocol.label} 的驱动；若是 GDI 打印机需厂商 SDK",
+                    errorMessage = getString(R.string.notif_missing_driver, protocol.label),
                 )
                 return
             }
@@ -219,45 +219,45 @@ class PrintForegroundService : Service() {
             jobRepository.updateState(job.id, PrintJobStatus.RENDERING, 20)
             val document = buildDocument(job, protocol)
             if (cancelRequested) {
-                jobRepository.updateState(job.id, PrintJobStatus.CANCELLED, errorMessage = "用户取消")
+                jobRepository.updateState(job.id, PrintJobStatus.CANCELLED, errorMessage = getString(R.string.notif_user_cancel))
                 return
             }
 
             jobRepository.updateState(job.id, PrintJobStatus.SENDING, 40)
-            updateNotification("正在发送 ${job.fileName}…")
+            updateNotification(getString(R.string.notif_sending, job.fileName))
             val result = driver.print(document, job.toOptions())
             if (cancelRequested) {
-                jobRepository.updateState(job.id, PrintJobStatus.CANCELLED, errorMessage = "已取消这次打印")
-                updateNotification("已取消：${job.fileName}")
+                jobRepository.updateState(job.id, PrintJobStatus.CANCELLED, errorMessage = getString(R.string.hist_cancelled_msg))
+                updateNotification(getString(R.string.notif_cancelled_file, job.fileName))
                 return
             }
             if (result.success) {
                 jobRepository.updateState(job.id, PrintJobStatus.SUCCESS, 100)
-                updateNotification("已完成：${job.fileName}")
+                updateNotification(getString(R.string.notif_done, job.fileName))
             } else {
                 jobRepository.updateState(
                     job.id,
                     PrintJobStatus.FAILED,
                     errorCode = result.errorCode,
-                    errorMessage = result.message.ifBlank { result.errorCode.message },
+                    errorMessage = result.message.ifBlank { getString(errorMessageRes(result.errorCode)) },
                 )
-                updateNotification("失败：${result.errorCode.message}")
+                updateNotification(getString(R.string.notif_failed, getString(errorMessageRes(result.errorCode))))
             }
         } catch (e: IOException) {
             if (cancelRequested) {
-                jobRepository.updateState(job.id, PrintJobStatus.CANCELLED, errorMessage = "已取消这次打印")
+                jobRepository.updateState(job.id, PrintJobStatus.CANCELLED, errorMessage = getString(R.string.hist_cancelled_msg))
                 return
             }
             jobRepository.updateState(
                 job.id,
                 PrintJobStatus.FAILED,
                 errorCode = PrintErrorCode.DEVICE_DISCONNECTED,
-                errorMessage = e.message ?: "连接或写入异常",
+                errorMessage = e.message ?: getString(R.string.notif_conn_error),
             )
-            updateNotification("失败：${e.message ?: "连接异常"}")
+            updateNotification(getString(R.string.notif_failed, e.message ?: getString(R.string.notif_conn_error)))
         } catch (e: Exception) {
             if (cancelRequested) {
-                jobRepository.updateState(job.id, PrintJobStatus.CANCELLED, errorMessage = "已取消这次打印")
+                jobRepository.updateState(job.id, PrintJobStatus.CANCELLED, errorMessage = getString(R.string.hist_cancelled_msg))
                 return
             }
             jobRepository.updateState(
@@ -266,7 +266,7 @@ class PrintForegroundService : Service() {
                 errorCode = PrintErrorCode.UNKNOWN,
                 errorMessage = e.message ?: e.toString(),
             )
-            updateNotification("失败：${e.message ?: "未知错误"}")
+            updateNotification(getString(R.string.notif_failed, e.message ?: getString(R.string.notif_unknown_error)))
         } finally {
             try { driver?.disconnect() } catch (_: Exception) {}
         }
@@ -279,7 +279,7 @@ class PrintForegroundService : Service() {
             ?: devices.firstOrNull { driverRegistry.resolve(it).protocol == protocol }
             ?: devices.firstOrNull { it.hasPermission }
             ?: devices.firstOrNull()
-            ?: throw IOException("未检测到 USB 设备，请确认 OTG 与打印机供电")
+            ?: throw IOException(getString(R.string.notif_no_usb))
         return PrinterDevice(
             id = "usb:${device.vendorId}:${device.productId}:${device.name}",
             displayName = device.displayName,
@@ -297,7 +297,7 @@ class PrintForegroundService : Service() {
             return TestPageFactory.forProtocol(protocol)
         }
         val uri = job.fileUri?.let { Uri.parse(it) }
-            ?: throw IOException("任务缺少文件路径")
+            ?: throw IOException(getString(R.string.notif_missing_file))
         val type = runCatching { DocumentType.valueOf(job.fileType) }
             .getOrDefault(DocumentType.PDF)
         return renderer.render(uri, type, job.toOptions())
@@ -320,8 +320,16 @@ class PrintForegroundService : Service() {
         keepAliveHandler.removeCallbacks(lockRefreshRunnable)
         keepAlive.releaseWakeLock(KeepAliveManager.OWNER_PRINT)
         scope.cancel()
-        queueState.update(ServiceState(running = false, message = "服务已停止"))
+        queueState.update(ServiceState(running = false, message = getString(R.string.notif_stopped)))
         super.onDestroy()
+    }
+
+    private fun errorMessageRes(code: PrintErrorCode): Int = when (code) {
+        PrintErrorCode.USB_PERMISSION_DENIED, PrintErrorCode.PERMISSION_MISSING -> R.string.hist_error_permission
+        PrintErrorCode.DEVICE_DISCONNECTED, PrintErrorCode.PRINTER_OFFLINE, PrintErrorCode.PAPER_OUT -> R.string.hist_error_disconnected
+        PrintErrorCode.SEND_TIMEOUT -> R.string.hist_error_timeout
+        PrintErrorCode.INTERFACE_BUSY -> R.string.hist_error_busy
+        else -> R.string.hist_error_failed
     }
 
     companion object {

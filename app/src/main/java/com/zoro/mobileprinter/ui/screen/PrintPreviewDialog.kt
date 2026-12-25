@@ -1,5 +1,6 @@
 package com.zoro.mobileprinter.ui.screen
 
+import com.zoro.mobileprinter.R
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -92,7 +94,7 @@ fun PrintPreviewDialog(
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("打印预览", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF132A24))
+                    Text(stringResource(R.string.preview_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF132A24))
                     Text(
                         request.fileName,
                         fontSize = 13.sp,
@@ -125,7 +127,7 @@ fun PrintPreviewDialog(
                     if (previewImage != null) {
                         Image(
                             bitmap = previewImage,
-                            contentDescription = "打印内容预览",
+                            contentDescription = stringResource(R.string.preview_content_desc),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit,
                         )
@@ -139,7 +141,7 @@ fun PrintPreviewDialog(
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "预览生成中",
+                                stringResource(R.string.preview_generating),
                                 fontSize = 14.sp,
                                 color = Color(0xFF6B817A),
                                 textAlign = TextAlign.Center,
@@ -156,9 +158,17 @@ fun PrintPreviewDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(request.optionText, fontSize = 14.sp, color = Color(0xFF132A24))
                 Text(
-                    if (seconds > 0) "$seconds 秒后自动开始打印" else "正在开始打印…",
+                    stringResource(
+                        R.string.preview_option,
+                        stringResource(if (request.monochrome) R.string.web_mono else R.string.web_colored),
+                        request.copies,
+                    ),
+                    fontSize = 14.sp,
+                    color = Color(0xFF132A24),
+                )
+                Text(
+                    if (seconds > 0) stringResource(R.string.preview_auto, seconds) else stringResource(R.string.preview_starting),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = Color(0xFF1F9D6B),
@@ -181,7 +191,7 @@ fun PrintPreviewDialog(
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF132A24)),
                 ) {
-                    Text("取消", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.cancel), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Button(
                     onClick = onPrintNow,
@@ -189,7 +199,7 @@ fun PrintPreviewDialog(
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1F9D6B)),
                 ) {
-                    Text("立即打印", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.preview_print_now), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }

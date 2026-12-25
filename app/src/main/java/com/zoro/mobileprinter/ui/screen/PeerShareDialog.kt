@@ -1,5 +1,6 @@
 package com.zoro.mobileprinter.ui.screen
 
+import com.zoro.mobileprinter.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,11 +66,11 @@ fun PeerShareDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("手机互传", fontWeight = FontWeight.Bold, color = PeerInk, fontSize = 20.sp) },
+        title = { Text(stringResource(R.string.peer_title), fontWeight = FontWeight.Bold, color = PeerInk, fontSize = 20.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "两台手机都打开快印、连上同一个 Wi-Fi，选一台手机发文件过去，对方确认后就会直接打印。",
+                    stringResource(R.string.peer_desc),
                     fontSize = 13.sp,
                     color = PeerMuted,
                     lineHeight = 19.sp,
@@ -83,8 +85,8 @@ fun PeerShareDialog(
                 ) {
                     Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = PeerGreen, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("本机：$localName", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = PeerInk, modifier = Modifier.weight(1f))
-                    Text(if (localHasPrinter) "已连打印机" else "未连打印机", fontSize = 12.sp, color = PeerGreen)
+                    Text(stringResource(R.string.peer_local, localName), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = PeerInk, modifier = Modifier.weight(1f))
+                    Text(if (localHasPrinter) stringResource(R.string.peer_has_printer) else stringResource(R.string.peer_no_printer), fontSize = 12.sp, color = PeerGreen)
                 }
                 Row(
                     Modifier
@@ -95,14 +97,14 @@ fun PeerShareDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("后台接收互传", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = PeerInk)
-                        Text("关闭后不再常驻和广播，打开本页会自动开启", fontSize = 11.sp, color = PeerMuted)
+                        Text(stringResource(R.string.peer_background), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = PeerInk)
+                        Text(stringResource(R.string.peer_background_desc), fontSize = 11.sp, color = PeerMuted)
                     }
                     Switch(checked = enabled, onCheckedChange = onEnabledChange)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("附近的手机", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PeerInk, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onRefresh) { Text("刷新", color = PeerGreen, fontSize = 13.sp) }
+                    Text(stringResource(R.string.peer_nearby), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PeerInk, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onRefresh) { Text(stringResource(R.string.refresh), color = PeerGreen, fontSize = 13.sp) }
                 }
                 if (devices.isEmpty()) {
                     Column(
@@ -113,9 +115,9 @@ fun PeerShareDialog(
                             .padding(vertical = 22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("正在寻找附近的手机…", fontSize = 14.sp, color = PeerMuted)
+                        Text(stringResource(R.string.peer_searching), fontSize = 14.sp, color = PeerMuted)
                         Spacer(Modifier.height(4.dp))
-                        Text("请让另一台手机也打开快印", fontSize = 12.sp, color = PeerMuted)
+                        Text(stringResource(R.string.peer_search_hint), fontSize = 12.sp, color = PeerMuted)
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,7 +141,7 @@ fun PeerShareDialog(
                                 Column(Modifier.weight(1f)) {
                                     Text(device.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = PeerInk)
                                     Text(
-                                        if (sendingTo == device.name) "正在发送…" else "点此选择文件发送",
+                                        if (sendingTo == device.name) stringResource(R.string.peer_sending) else stringResource(R.string.peer_pick_file),
                                         fontSize = 12.sp,
                                         color = PeerMuted,
                                     )
@@ -154,10 +156,10 @@ fun PeerShareDialog(
                                     ) {
                                         Icon(Icons.Rounded.Print, contentDescription = null, tint = PeerGreen, modifier = Modifier.size(13.dp))
                                         Spacer(Modifier.width(3.dp))
-                                        Text("已连打印机", fontSize = 11.sp, color = PeerGreen)
+                                        Text(stringResource(R.string.peer_has_printer), fontSize = 11.sp, color = PeerGreen)
                                     }
                                 } else {
-                                    Text("未连打印机", fontSize = 11.sp, color = PeerMuted)
+                                    Text(stringResource(R.string.peer_no_printer), fontSize = 11.sp, color = PeerMuted)
                                 }
                             }
                         }
@@ -166,7 +168,7 @@ fun PeerShareDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭", color = PeerGreen) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close), color = PeerGreen) }
         },
     )
 }
@@ -192,34 +194,38 @@ fun PeerIncomingDialog(
     }
     AlertDialog(
         onDismissRequest = onReject,
-        title = { Text("收到打印文件", fontWeight = FontWeight.Bold, color = PeerInk, fontSize = 20.sp) },
+        title = { Text(stringResource(R.string.peer_incoming_title), fontWeight = FontWeight.Bold, color = PeerInk, fontSize = 20.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("来自：${request.fromName}", fontSize = 15.sp, color = PeerInk)
-                Text("文件：${request.fileName}（$sizeText）", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = PeerInk)
+                Text(stringResource(R.string.peer_incoming_from, request.fromName), fontSize = 15.sp, color = PeerInk)
+                Text(stringResource(R.string.peer_incoming_file, request.fileName, sizeText), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = PeerInk)
                 Text(
-                    "${request.copies} 份 · ${if (request.color) "彩色" else "黑白"}",
+                    stringResource(
+                        R.string.peer_incoming_option,
+                        request.copies,
+                        stringResource(if (request.color) R.string.web_colored else R.string.web_mono),
+                    ),
                     fontSize = 13.sp,
                     color = PeerMuted,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "$seconds 秒后自动接受并打印",
+                    stringResource(R.string.peer_incoming_auto, seconds),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = PeerGreen,
                 )
-                Text("点弹窗外面或「拒绝」就不会打印", fontSize = 12.sp, color = PeerMuted)
+                Text(stringResource(R.string.peer_incoming_hint), fontSize = 12.sp, color = PeerMuted)
             }
         },
         dismissButton = {
-            TextButton(onClick = onReject) { Text("拒绝", color = PeerMuted) }
+            TextButton(onClick = onReject) { Text(stringResource(R.string.peer_reject), color = PeerMuted) }
         },
         confirmButton = {
             Button(
                 onClick = onAccept,
                 colors = ButtonDefaults.buttonColors(containerColor = PeerGreen),
-            ) { Text("接受并打印", color = PeerWhite) }
+            ) { Text(stringResource(R.string.peer_accept), color = PeerWhite) }
         },
     )
 }

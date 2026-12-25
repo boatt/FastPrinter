@@ -57,6 +57,8 @@ data class DriverResolution(
     val profile: DriverProfile? = null,
     val confidence: ResolutionConfidence = ResolutionConfidence.FALLBACK,
     val reason: String = "",
+    val reasonKey: String = "",
+    val reasonArgs: List<String> = emptyList(),
     val compatibilityLevel: CompatibleLevel = CompatibleLevel.CATALOG,
 )
 

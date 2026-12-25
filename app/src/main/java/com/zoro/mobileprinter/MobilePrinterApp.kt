@@ -3,10 +3,13 @@ package com.zoro.mobileprinter
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import android.os.Build
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.zoro.mobileprinter.core.i18n.LocaleHelper
 import com.zoro.mobileprinter.core.keepalive.KeepAliveScheduler
+import com.zoro.mobileprinter.core.settings.PrintSettings
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -14,6 +17,10 @@ import javax.inject.Inject
 class MobilePrinterApp : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LocaleHelper.apply(base, PrintSettings(base).language))
+    }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
@@ -32,10 +39,10 @@ class MobilePrinterApp : Application(), Configuration.Provider {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             CHANNEL_PRINT,
-            getString(R.string.channel_print),
+            getString(R.string.notif_channel),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = getString(R.string.channel_print_desc)
+            description = getString(R.string.notif_channel_desc)
             setShowBadge(false)
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)

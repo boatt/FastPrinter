@@ -5,7 +5,10 @@ import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.util.Log
+import com.zoro.mobileprinter.R
 import com.zoro.mobileprinter.core.driver.DriverRegistry
+import com.zoro.mobileprinter.core.i18n.AppLanguage
+import com.zoro.mobileprinter.core.i18n.LocaleHelper
 import com.zoro.mobileprinter.core.model.ColorMode
 import com.zoro.mobileprinter.core.model.ConnectionType
 import com.zoro.mobileprinter.core.model.DocumentType
@@ -160,16 +163,21 @@ class LanPrintServer @Inject constructor(
                     }
                 }
 
+                val requestLang = preferredLanguage(headers["accept-language"])
                 when {
-                    method == "GET" && path == "/" ->
-                        writeResponse(output, 200, "text/html; charset=utf-8", INDEX_HTML)
+                    method == "GET" && path == "/" -> {
+                        val html = INDEX_HTML
+                            .replace("/*I18N*/", webI18nJson())
+                            .replace("/*LANG_OPTIONS*/", langOptionsJson())
+                        writeResponse(output, 200, "text/html; charset=utf-8", html)
+                    }
 
                     method == "GET" && path == "/status" -> {
                         val json = "{\"ok\":true,\"address\":\"${_address.value.orEmpty()}\"}"
                         writeResponse(output, 200, "application/json; charset=utf-8", json)
                     }
 
-                    method == "POST" && path == "/print" -> handlePrint(input, output, headers)
+                    method == "POST" && path == "/print" -> handlePrint(input, output, headers, requestLang)
 
                     else -> writeResponse(output, 404, "text/plain; charset=utf-8", "Not Found")
                 }
@@ -183,20 +191,21 @@ class LanPrintServer @Inject constructor(
         input: BufferedInputStream,
         output: OutputStream,
         headers: Map<String, String>,
+        headerLang: String,
     ) {
         val contentType = headers["content-type"].orEmpty()
         val boundary = parseBoundary(contentType)
         if (boundary == null) {
-            writeJson(output, 400, "{\"ok\":false,\"error\":\"请使用网页上传文件\"}")
+            writeError(output, 400, headerLang, R.string.web_err_upload)
             return
         }
         val length = headers["content-length"]?.toLongOrNull() ?: -1L
         if (length <= 0L) {
-            writeJson(output, 411, "{\"ok\":false,\"error\":\"缺少文件大小\"}")
+            writeError(output, 411, headerLang, R.string.web_err_length)
             return
         }
         if (length > MAX_BODY_BYTES) {
-            writeJson(output, 413, "{\"ok\":false,\"error\":\"文件太大，请控制在 20MB 以内\"}")
+            writeError(output, 413, headerLang, R.string.web_err_too_large)
             return
         }
         val expected = length.toInt()
@@ -208,20 +217,23 @@ class LanPrintServer @Inject constructor(
             offset += read
         }
         if (offset < expected) {
-            writeJson(output, 400, "{\"ok\":false,\"error\":\"上传不完整，请重试\"}")
+            writeError(output, 400, headerLang, R.string.web_err_incomplete)
             return
         }
 
         val parts = parseMultipart(body, boundary)
+        val lang = parts.firstOrNull { it.name == "lang" }?.text()?.trim()
+            ?.takeIf { AppLanguage.fromTag(it) != AppLanguage.ZH_CN || it.equals("zh-CN", true) }
+            ?: headerLang
         val filePart = parts.firstOrNull { it.fileName != null }
         if (filePart == null || filePart.data.isEmpty()) {
-            writeJson(output, 400, "{\"ok\":false,\"error\":\"没有收到文件，请重新选择\"}")
+            writeError(output, 400, lang, R.string.web_err_no_file)
             return
         }
         val fileName = sanitizeFileName(filePart.fileName!!)
         val type = detectDocumentType(fileName, filePart.contentType)
         if (type == null) {
-            writeJson(output, 415, "{\"ok\":false,\"error\":\"只支持 JPG / PNG / WEBP / PDF / TXT 文件\"}")
+            writeError(output, 415, lang, R.string.web_err_type)
             return
         }
         val monochrome = parts.firstOrNull { it.name == "color" }?.text()?.trim() != "color"
@@ -249,7 +261,7 @@ class LanPrintServer @Inject constructor(
             .onFailure {
                 saved.delete()
                 Log.e(TAG, "insert job failed", it)
-                writeJson(output, 500, "{\"ok\":false,\"error\":\"任务保存失败，请重试\"}")
+                writeError(output, 500, lang, R.string.web_err_save)
                 return
             }.getOrThrow()
 
@@ -268,6 +280,71 @@ class LanPrintServer @Inject constructor(
             "{\"ok\":true,\"jobId\":$jobId,\"fileName\":\"${jsonEscape(fileName)}\",\"bytes\":${filePart.data.size}}",
         )
     }
+
+        /** 网页与 Android 共用同一套字符串资源，保证 17 种语言文案一致。 */
+    private fun webI18nJson(): String = buildString {
+            append('{')
+            AppLanguage.entries.forEachIndexed { li, lang ->
+                if (li > 0) append(',')
+                append(jsonStr(lang.tag)).append(':', '{')
+                val ctx = LocaleHelper.apply(context.applicationContext, lang.tag)
+                WEB_STRINGS.entries.forEachIndexed { ki, (key, resId) ->
+                    if (ki > 0) append(',')
+                    val text = ctx.getString(resId)
+                        .replace("%1\$d", "%d").replace("%2\$d", "%d")
+                        .replace("%1\$s", "%s").replace("%2\$s", "%s")
+                    append(jsonStr(key)).append(':').append(jsonStr(text))
+                }
+                append('}')
+            }
+            append('}')
+        }
+
+    private fun langOptionsJson(): String = buildString {
+            append('[')
+            AppLanguage.entries.forEachIndexed { i, lang ->
+                if (i > 0) append(',')
+                append("{\"tag\":").append(jsonStr(lang.tag))
+                    .append(",\"name\":").append(jsonStr(lang.displayName)).append('}')
+            }
+            append(']')
+        }
+
+    private fun jsonStr(value: String): String = buildString {
+            append('"')
+            for (ch in value) {
+                when (ch) {
+                    '\\' -> append("\\\\")
+                    '"' -> append("\\\"")
+                    '\n' -> append("\\n")
+                    '\r' -> append("\\r")
+                    '\t' -> append("\\t")
+                    else -> if (ch < ' ') append("\\u%04x".format(ch.code)) else append(ch)
+                }
+            }
+            append('"')
+        }
+
+    private fun preferredLanguage(header: String?): String {
+            if (header.isNullOrBlank()) return AppLanguage.ZH_CN.tag
+            val preferred = header.split(',')
+                .map { it.substringBefore(';').trim().lowercase(Locale.ROOT) }
+                .filter { it.isNotBlank() }
+            for (candidate in preferred) {
+                val exact = AppLanguage.entries.firstOrNull { it.tag.lowercase(Locale.ROOT) == candidate }
+                if (exact != null) return exact.tag
+                val base = candidate.substringBefore('-')
+                val byBase = AppLanguage.entries.firstOrNull { it.tag.substringBefore('-').lowercase(Locale.ROOT) == base }
+                if (byBase != null) return byBase.tag
+            }
+            return AppLanguage.ZH_CN.tag
+        }
+
+    private fun writeError(output: OutputStream, code: Int, langTag: String, @androidx.annotation.StringRes resId: Int) {
+            val ctx = LocaleHelper.apply(context.applicationContext, langTag)
+            val message = jsonStr(ctx.getString(resId))
+            writeJson(output, code, "{\"ok\":false,\"error\":$message}")
+        }
 
     private fun writeJson(output: OutputStream, code: Int, json: String) {
         writeResponse(output, code, "application/json; charset=utf-8", json)
@@ -417,6 +494,34 @@ class LanPrintServer @Inject constructor(
         private const val MAX_HEADER_BYTES = 16 * 1024
         private const val MAX_BODY_BYTES = 21L * 1024 * 1024
 
+        private val WEB_STRINGS: Map<String, Int> = linkedMapOf(
+            "title" to R.string.web_page_title,
+            "sub" to R.string.web_page_sub,
+            "pick" to R.string.web_pick,
+            "dropHint" to R.string.web_drop_hint,
+            "selected" to R.string.web_selected,
+            "color" to R.string.web_color,
+            "mono" to R.string.web_mono,
+            "colored" to R.string.web_colored,
+            "copies" to R.string.web_copies,
+            "copyN" to R.string.web_copy_n,
+            "start" to R.string.web_start,
+            "tip" to R.string.web_tip,
+            "sending" to R.string.web_sending,
+            "uploadFail" to R.string.web_upload_fail,
+            "networkFail" to R.string.web_network_fail,
+            "failedList" to R.string.web_failed_list,
+            "success" to R.string.web_success,
+            "language" to R.string.web_language,
+            "errUpload" to R.string.web_err_upload,
+            "errLength" to R.string.web_err_length,
+            "errTooLarge" to R.string.web_err_too_large,
+            "errIncomplete" to R.string.web_err_incomplete,
+            "errNoFile" to R.string.web_err_no_file,
+            "errType" to R.string.web_err_type,
+            "errSave" to R.string.web_err_save,
+        )
+
         private val INDEX_HTML = """
 <!doctype html>
 <html lang="zh-CN">
@@ -429,9 +534,11 @@ class LanPrintServer @Inject constructor(
 body{margin:0;background:#F4F8F7;color:#132A24;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:24px 16px 48px}
 .wrap{max-width:560px;margin:0 auto}
 .head{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.logo{width:46px;height:46px;border-radius:14px;background:#1F9D6B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700}
+.logo{width:46px;height:46px;flex:none;border-radius:14px;background:#1F9D6B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700}
+.titlebox{flex:1;min-width:0}
 h1{font-size:24px;margin:0;line-height:1.2}
 .sub{font-size:13px;color:#6B817A;margin-top:3px}
+.lang{max-width:132px;padding:8px 6px;border:1px solid #D7E5DF;border-radius:10px;background:#fff;color:#132A24;font-size:12px}
 .card{background:#fff;border-radius:22px;padding:22px;margin-bottom:14px;box-shadow:0 2px 12px rgba(19,42,36,.04)}
 .drop{border:2px dashed #B2E8D4;border-radius:16px;background:#F2FBF7;padding:34px 16px;text-align:center;cursor:pointer;transition:.15s}
 .drop:hover,.drop.over{background:#E4F6ED;border-color:#1F9D6B}
@@ -457,40 +564,69 @@ input[type=file]{display:none}
 <div class="wrap">
   <div class="head">
     <div class="logo">印</div>
-    <div><h1>快印 · 网页打印</h1><div class="sub">选好照片或文件，直接发送到手机打印</div></div>
+    <div class="titlebox"><h1 data-i18n="title"></h1><div class="sub" data-i18n="sub"></div></div>
+    <select class="lang" id="lang" title="Language"></select>
   </div>
   <div class="card">
     <div class="drop" id="drop">
       <div class="big">＋</div>
-      <div class="t1" id="pickLabel">点击选择照片 / PDF / TXT</div>
-      <div class="t2">也可以直接把文件拖到这里，支持一次选多个</div>
+      <div class="t1" id="pickLabel"></div>
+      <div class="t2" data-i18n="dropHint"></div>
     </div>
     <input type="file" id="file" accept="image/*,.pdf,.txt" multiple>
-    <div class="row"><span>颜色</span></div>
+    <div class="row"><span data-i18n="color"></span></div>
     <div class="chips" id="colorRow">
-      <div class="chip on" data-v="mono">黑白</div>
-      <div class="chip" data-v="color">彩色</div>
+      <div class="chip on" data-v="mono" data-i18n="mono"></div>
+      <div class="chip" data-v="color" data-i18n="colored"></div>
     </div>
-    <div class="row"><span>打印份数</span></div>
+    <div class="row"><span data-i18n="copies"></span></div>
     <div class="chips" id="copiesRow">
-      <div class="chip on" data-v="1">1 份</div>
-      <div class="chip" data-v="2">2 份</div>
-      <div class="chip" data-v="3">3 份</div>
+      <div class="chip on" data-v="1" data-copies="1"></div>
+      <div class="chip" data-v="2" data-copies="2"></div>
+      <div class="chip" data-v="3" data-copies="3"></div>
     </div>
-    <button class="btn" id="go" disabled>开始打印</button>
+    <button class="btn" id="go" disabled></button>
     <div class="bar" id="bar"><i id="barIn"></i></div>
     <div class="msg" id="msg"></div>
   </div>
-  <div class="tip">需要和打印手机连在同一个 Wi-Fi。发送后手机会自动开始出纸，可在 App 的「打印记录」里查看状态。</div>
+  <div class="tip" data-i18n="tip"></div>
 </div>
 <script>
+var I18N = /*I18N*/;
+var LANGS = /*LANG_OPTIONS*/;
 var files=[], color='mono', copies='1';
 var fileInput=document.getElementById('file'), drop=document.getElementById('drop'),
     pickLabel=document.getElementById('pickLabel'), go=document.getElementById('go'),
-    msg=document.getElementById('msg'), bar=document.getElementById('bar'), barIn=document.getElementById('barIn');
+    msg=document.getElementById('msg'), bar=document.getElementById('bar'), barIn=document.getElementById('barIn'),
+    langSel=document.getElementById('lang');
+function t(key){return (I18N[lang]&&I18N[lang][key])||I18N['zh-CN'][key]||key;}
+function matchBrowser(){
+  var b=(navigator.language||'').toLowerCase();
+  var exact=LANGS.filter(function(x){return x.tag.toLowerCase()===b;})[0];
+  if(exact)return exact.tag;
+  var base=b.split('-')[0];
+  var byBase=LANGS.filter(function(x){return x.tag.toLowerCase().split('-')[0]===base;})[0];
+  return byBase?byBase.tag:'zh-CN';
+}
+var lang=localStorage.getItem('fastprinter_lang')||matchBrowser();
+LANGS.forEach(function(x){
+  var o=document.createElement('option');o.value=x.tag;o.textContent=x.name;langSel.appendChild(o);
+});
+function applyLang(tag){
+  lang=I18N[tag]?tag:'zh-CN';
+  localStorage.setItem('fastprinter_lang',lang);
+  document.documentElement.lang=lang;
+  document.title=t('title');
+  document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=t(el.getAttribute('data-i18n'));});
+  document.querySelectorAll('[data-copies]').forEach(function(el){el.textContent=t('copyN').replace('%d',el.getAttribute('data-copies'));});
+  go.textContent=t('start');
+  langSel.value=lang;
+  setFiles(files);
+}
+langSel.onchange=function(){applyLang(langSel.value)};
 function setFiles(list){
   files=Array.prototype.slice.call(list||[]);
-  pickLabel.textContent=files.length ? ('已选 '+files.length+' 个文件：'+files.map(function(f){return f.name}).join('、')) : '点击选择照片 / PDF / TXT';
+  pickLabel.textContent=files.length ? t('selected').replace('%d',files.length).replace('%s',files.map(function(f){return f.name}).join(', ')) : t('pick');
   go.disabled=files.length===0;
   msg.className='msg';
 }
@@ -512,7 +648,7 @@ bindChips('copiesRow',function(v){copies=v});
 function uploadOne(f){
   return new Promise(function(resolve,reject){
     var fd=new FormData();
-    fd.append('file',f);fd.append('color',color);fd.append('copies',copies);
+    fd.append('file',f);fd.append('color',color);fd.append('copies',copies);fd.append('lang',lang);
     var xhr=new XMLHttpRequest();
     xhr.open('POST','/print');
     xhr.upload.onprogress=function(e){
@@ -521,28 +657,29 @@ function uploadOne(f){
     xhr.onload=function(){
       var data={};try{data=JSON.parse(xhr.responseText)}catch(e){}
       if(xhr.status===200 && data.ok){resolve(data.fileName||f.name)}
-      else{reject(new Error(data.error||('发送失败 ('+xhr.status+')')))}
+      else{reject(new Error(data.error||t('uploadFail').replace('%d',xhr.status)))}
     };
-    xhr.onerror=function(){reject(new Error('网络连接失败，请检查 Wi-Fi'))};
+    xhr.onerror=function(){reject(new Error(t('networkFail')))};
     xhr.send(fd);
   });
 }
 go.onclick=function(){
   go.disabled=true;bar.style.display='block';barIn.style.width='0%';
-  msg.className='msg';msg.textContent='正在发送到手机…';
+  msg.className='msg';msg.textContent=t('sending');
   var done=[],failed=[],i=0;
   function next(){
     if(i>=files.length){
       bar.style.display='none';go.disabled=false;
-      if(failed.length){msg.className='msg err';msg.textContent='失败：'+failed.join('；')}
-      else{msg.className='msg ok';msg.textContent='已发送 '+done.length+' 个文件，手机正在打印：'+done.join('、')}
+      if(failed.length){msg.className='msg err';msg.textContent=t('failedList').replace('%s',failed.join('; '))}
+      else{msg.className='msg ok';msg.textContent=t('success').replace('%d',done.length).replace('%s',done.join(', '))}
       return;
     }
     var f=files[i++];
-    uploadOne(f).then(function(name){done.push(name);next()}).catch(function(e){failed.push(f.name+'（'+e.message+'）');next()});
+    uploadOne(f).then(function(name){done.push(name);next()}).catch(function(e){failed.push(f.name+' ('+e.message+')');next()});
   }
   next();
 };
+applyLang(lang);
 </script>
 </body>
 </html>

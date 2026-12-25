@@ -1,8 +1,10 @@
 # 快印 FastPrinter
 
-> **手机插上 OTG 线就能直接打印。** 不需要电脑、不需要服务器、不需要云账号，也不使用 PrintHand / PrinterShare等。自研 Canon GDI 私有协议驱动，真机出纸验证；Release APK 仅 **1.3 MB**，冷启动 **0.22~0.36 秒**。
+[简体中文](README.md)  [繁體中文](README-zh-TW.md)  [English](README-en.md)  [日本語](README-ja.md)  [한국어](README-ko.md)
 
-![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF)  ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material3-4285F4)  ![SDK](https://img.shields.io/badge/minSdk-26%20%7C%20targetSdk%2035-34A853)  ![APK](https://img.shields.io/badge/Release%20APK-1.3%20MB-00BFA5)  ![Version](https://img.shields.io/badge/version-0.2.0-1E88E5)  ![Catalog](https://img.shields.io/badge/Gutenprint%20Catalog-3566%20models-F57C00)  ![License](https://img.shields.io/badge/License-Apache%202.0-1E88E5)
+> **手机插上 OTG 线就能直接打印。** 不需要电脑、不需要服务器、不需要云账号，也不使用 PrintHand / PrinterShare等。自研 Canon GDI 私有协议驱动，真机出纸验证；Release APK 仅 **1.8 MB**，冷启动 **0.22~0.36 秒**。
+
+![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF)  ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material3-4285F4)  ![SDK](https://img.shields.io/badge/minSdk-26%20%7C%20targetSdk%2035-34A853)  ![APK](https://img.shields.io/badge/Release%20APK-1.8%20MB-00BFA5)  ![Version](https://img.shields.io/badge/version-0.2.0-1E88E5)  ![Catalog](https://img.shields.io/badge/Gutenprint%20Catalog-3566%20models-F57C00)  ![License](https://img.shields.io/badge/License-Apache%202.0-1E88E5)
 
 ---
 
@@ -74,13 +76,18 @@
 
 - 无论是选文件、点「打印测试页」、微信分享、网页打印还是手机互传，真正出纸前都会先显示打印预览页：白底纸张等比展示第一页内容、黑白/彩色与份数。
 - **10 秒无操作自动开始打印**；点「立即打印」马上出纸，点「取消」/ 返回 / 点外部则取消本次任务。
-- 首页设置弹窗提供「打印预览」开关，默认开启，关闭后恢复直接打印，偏好持久化保存。
+- 独立设置页提供「打印预览」开关，默认开启，关闭后恢复直接打印，偏好持久化保存。
+
+**10. 17 种语言，App 与网页同步切换**
+
+- 设置页「界面语言」支持简体中文、繁体中文、英语、日语、韩语、印尼语、越南语、泰语、马来语、西班牙语、葡萄牙语、法语、德语、俄语、意大利语、印地语、荷兰语，切换后立即生效并持久化。
+- 局域网网页打印页右上角提供同样的 17 种语言选择器，自动匹配浏览器语言并记住选择；错误提示也随语言本地化。
 
 **9. 极致轻量**
 
 | 指标       | 快印 Release 0.2.0    | 说明                 |
 | -------- | ------------------- | ------------------ |
-| APK 体积   | **1.3 MB**（1 个 dex） | R8 + 资源压缩 + ABI 收窄 |
+| APK 体积   | **1.8 MB**（1 个 dex） | R8 + 资源压缩 + ABI 收窄 |
 | 冷启动 TTID | **220~362 ms**      | 测试机型OPPO PKC110    |
 | 真实源码     | 780 KB / 8357 行     | 不含构建缓存             |
 | 单元测试     | 36 个全绿              | 编码器、抖动、协议解析、互传、导入、预览计时 |
@@ -114,6 +121,7 @@ app/src/main/java/com/zoro/mobileprinter/
 │   │   ├── raster/        # Bayer / EvenTone 抖动
 │   │   ├── transport/     # UsbBulkTransport
 │   │   ├── ProtocolResolver.kt / DriverRegistry.kt / ProtocolDriver.kt
+│   ├── i18n/              # 17 种语言枚举与 Locale 切换
 │   ├── keepalive/         # 唤醒锁、看门狗、开机恢复
 │   ├── peer/              # UDP 发现、HTTP 传输、自动接受
 │   ├── render/            # SAF / PdfRenderer / 图片降采样与白底合成
@@ -123,7 +131,7 @@ app/src/main/java/com/zoro/mobileprinter/
 │   └── web/               # LanPrintServer
 ├── data/db/               # Room 打印队列与迁移
 ├── service/               # 前台服务与队列调度
-└── ui/                    # Compose 首页、历史、诊断、互传弹窗
+└── ui/                    # Compose 首页、设置页、历史、诊断、预览与互传弹窗
 ```
 
 ## 驱动支持矩阵

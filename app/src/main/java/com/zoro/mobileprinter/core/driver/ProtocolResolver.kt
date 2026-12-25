@@ -36,6 +36,7 @@ object ProtocolResolver {
                 profile = CanonBjlEncoder.MG2400_PROFILE,
                 confidence = ResolutionConfidence.EXACT_VID_PID,
                 reason = "VID/PID 0x04A9:0x176D 精确匹配 Canon MG2500 series（真机验证）",
+                reasonKey = "diag_reason_exact",
                 compatibilityLevel = CompatibleLevel.VERIFIED,
             )
         }
@@ -51,6 +52,8 @@ object ProtocolResolver {
                     profile = CanonBjlEncoder.profileFor(entry),
                     confidence = ResolutionConfidence.DEVICE_ID,
                     reason = "机型库匹配：${entry.name}（${family.label}）",
+                    reasonKey = "diag_reason_catalog",
+                    reasonArgs = listOf(entry.name, family.name),
                     compatibilityLevel = catalog.levelOf(entry),
                 )
             }
@@ -60,6 +63,8 @@ object ProtocolResolver {
                     family = family,
                     confidence = ResolutionConfidence.DEVICE_ID,
                     reason = "机型库匹配：${entry.name}（${family.label}，驱动尚未开放）",
+                    reasonKey = "diag_reason_catalog_locked",
+                    reasonArgs = listOf(entry.name, family.name),
                     compatibilityLevel = CompatibleLevel.CATALOG,
                 )
             }
@@ -73,6 +78,8 @@ object ProtocolResolver {
                 family = hintFamily,
                 confidence = ResolutionConfidence.DEVICE_ID,
                 reason = "设备描述命令集提示：${hintFamily.label}",
+                reasonKey = "diag_reason_hint",
+                reasonArgs = listOf(hintFamily.name),
                 compatibilityLevel = CompatibleLevel.STANDARD,
             )
         }
@@ -89,6 +96,7 @@ object ProtocolResolver {
                     family = DriverFamily.PCL,
                     confidence = ResolutionConfidence.USB_CLASS,
                     reason = "USB 打印类 subclass 0x01（PCL）",
+                    reasonKey = "diag_reason_usb_pcl",
                     compatibilityLevel = CompatibleLevel.STANDARD,
                 )
                 0x02 -> DriverResolution(
@@ -96,6 +104,7 @@ object ProtocolResolver {
                     family = DriverFamily.POSTSCRIPT,
                     confidence = ResolutionConfidence.USB_CLASS,
                     reason = "USB 打印类 subclass 0x02（PostScript）",
+                    reasonKey = "diag_reason_usb_ps",
                     compatibilityLevel = CompatibleLevel.CATALOG,
                 )
                 0x03 -> DriverResolution(
@@ -103,6 +112,7 @@ object ProtocolResolver {
                     family = DriverFamily.PDF_DIRECT,
                     confidence = ResolutionConfidence.USB_CLASS,
                     reason = "USB 打印类 subclass 0x03（PDF 直发）",
+                    reasonKey = "diag_reason_usb_pdf",
                     compatibilityLevel = CompatibleLevel.STANDARD,
                 )
                 else -> when {
@@ -111,6 +121,7 @@ object ProtocolResolver {
                         protocol = PrinterProtocol.IPP_EVERYWHERE,
                         confidence = ResolutionConfidence.USB_CLASS,
                         reason = "USB 打印类 protocol 0x01（IPP）",
+                    reasonKey = "diag_reason_usb_ipp",
                         compatibilityLevel = CompatibleLevel.CATALOG,
                     )
                     else -> fallback()
@@ -128,6 +139,7 @@ object ProtocolResolver {
                     profile = CanonBjlEncoder.MG2400_PROFILE,
                     confidence = ResolutionConfidence.VENDOR_HINT,
                     reason = "Canon 厂商自定义类；尝试 MG2400 家族光栅命令流",
+                reasonKey = "diag_reason_canon_vendor",
                     compatibilityLevel = CompatibleLevel.FAMILY,
                 )
                 else -> fallback()
@@ -141,6 +153,7 @@ object ProtocolResolver {
         family = DriverFamily.ESC_POS,
         confidence = ResolutionConfidence.VENDOR_HINT,
         reason = "识别为 ESC/POS 热敏/POS 打印机厂商",
+                reasonKey = "diag_reason_escpos",
         compatibilityLevel = CompatibleLevel.STANDARD,
     )
 
@@ -151,6 +164,7 @@ object ProtocolResolver {
         profile = CanonBjlEncoder.MG2400_PROFILE,
         confidence = ResolutionConfidence.FALLBACK,
         reason = "未识别机型，默认尝试 Canon MG2400 家族光栅驱动；可在设备诊断页查看兼容清单",
+                reasonKey = "diag_reason_fallback",
         compatibilityLevel = CompatibleLevel.FAMILY,
     )
 

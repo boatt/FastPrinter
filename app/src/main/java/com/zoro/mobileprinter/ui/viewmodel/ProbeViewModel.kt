@@ -1,6 +1,7 @@
 package com.zoro.mobileprinter.ui.viewmodel
 
 import android.app.Application
+import com.zoro.mobileprinter.R
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -54,8 +55,14 @@ class ProbeViewModel @Inject constructor(
     val peerClient: PeerTransferClient,
 ) : AndroidViewModel(application) {
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    /** 面向用户的一次性提示，show 为 false 时只作内部状态不展示。 */
+    data class UserMessage(val text: String, val show: Boolean = true)
+
+    private val _message = MutableStateFlow<UserMessage?>(null)
+    val message: StateFlow<UserMessage?> = _message.asStateFlow()
+
+    private fun msg(resId: Int, vararg args: Any?): UserMessage =
+        UserMessage(getApplication<Application>().getString(resId, *args))
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -76,9 +83,9 @@ class ProbeViewModel @Inject constructor(
                     pendingOpenDevice = null
                     if (granted) {
                         runCatching { usbManager.openDevice(deviceName) }
-                            .onFailure { _message.value = "打开设备失败：${it.message}" }
+                            .onFailure { _message.value = msg(R.string.toast_open_device_failed, it.message.orEmpty()) }
                     } else {
-                        _message.value = "USB 权限被拒绝"
+                        _message.value = msg(R.string.toast_usb_denied)
                     }
                 }
             }
@@ -92,7 +99,7 @@ class ProbeViewModel @Inject constructor(
         runCatching { usbManager.requestPermission(deviceName) }
             .onFailure {
                 pendingOpenDevice = null
-                _message.value = "申请权限失败：${it.message}（设备可能已拔出）"
+                _message.value = msg(R.string.toast_permission_failed, it.message.orEmpty())
             }
     }
 
@@ -101,9 +108,9 @@ class ProbeViewModel @Inject constructor(
             _busy.value = true
             try {
                 val info = usbManager.openDevice(deviceName)
-                _message.value = "已连接 USB 打印机（接口 #${info.interfaceId}）"
+                _message.value = msg(R.string.toast_usb_connected, info.interfaceId)
             } catch (e: Exception) {
-                _message.value = "打开失败：${e.message}"
+                _message.value = msg(R.string.toast_open_failed, e.message.orEmpty())
             } finally {
                 _busy.value = false
             }
@@ -118,13 +125,13 @@ class ProbeViewModel @Inject constructor(
         if (enabled) {
             runCatching {
                 WebPrintService.start(getApplication())
-                _message.value = "网页打印已开启，同一 Wi-Fi 打开手机显示的地址即可打印"
+                _message.value = msg(R.string.toast_web_on)
             }.onFailure {
-                _message.value = "开启失败：${it.message}"
+                _message.value = msg(R.string.toast_enable_failed, it.message.orEmpty())
             }
         } else {
             WebPrintService.stop(getApplication())
-            _message.value = "已关闭网页打印"
+            _message.value = msg(R.string.toast_web_off)
         }
     }
 
@@ -143,9 +150,9 @@ class ProbeViewModel @Inject constructor(
                 )
                 jobRepository.insert(job)
                 PrintForegroundService.start(getApplication())
-                _message.value = "正在打印测试页…"
+                _message.value = msg(R.string.toast_test_page)
             } catch (e: Exception) {
-                _message.value = "启动打印失败：${e.message}"
+                _message.value = msg(R.string.toast_start_failed, e.message.orEmpty())
             }
         }
     }
@@ -154,7 +161,7 @@ class ProbeViewModel @Inject constructor(
     fun printFile(uri: Uri, name: String, mimeType: String, monochrome: Boolean, copies: Int) {
         val type = SharedFileImporter.detectType(name, mimeType)
         if (type == null || type !in setOf(DocumentType.IMAGE, DocumentType.PDF, DocumentType.TEXT)) {
-            _message.value = "暂不支持「$name」，请选择图片 / PDF / TXT 文件"
+            _message.value = msg(R.string.toast_unsupported, name)
             return
         }
         viewModelScope.launch {
@@ -171,9 +178,9 @@ class ProbeViewModel @Inject constructor(
                 )
                 jobRepository.insert(job)
                 PrintForegroundService.start(getApplication())
-                _message.value = "正在打印 $name…"
+                _message.value = msg(R.string.toast_printing, name)
             } catch (e: Exception) {
-                _message.value = "启动打印失败：${e.message}"
+                _message.value = msg(R.string.toast_start_failed, e.message.orEmpty())
             }
         }
     }
@@ -189,7 +196,7 @@ class ProbeViewModel @Inject constructor(
                 for (uri in uris) {
                     runCatching { SharedFileImporter.save(app, uri) }
                         .onSuccess { imported.add(it) }
-                        .onFailure { errors.add(it.message ?: "文件读取失败") }
+                        .onFailure { errors.add(it.message ?: getApplication<Application>().getString(R.string.toast_read_failed)) }
                 }
             }
             for (file in imported) {
@@ -207,7 +214,7 @@ class ProbeViewModel @Inject constructor(
                         ),
                     )
                 } catch (e: Exception) {
-                    errors.add("入队失败：${e.message}")
+                    errors.add(getApplication<Application>().getString(R.string.toast_enqueue_failed, e.message.orEmpty()))
                 }
             }
             if (imported.isNotEmpty()) {
@@ -216,11 +223,11 @@ class ProbeViewModel @Inject constructor(
                 }.onFailure {
                     PrintQueueScheduler.scheduleRetry(app)
                 }
-                val names = imported.joinToString("、") { it.displayName }
-                _message.value = if (imported.size == 1) "正在打印 $names…" else "已加入 ${imported.size} 个文件：$names"
+                val names = imported.joinToString(", ") { it.displayName }
+                _message.value = if (imported.size == 1) msg(R.string.toast_printing, names) else msg(R.string.toast_queued, imported.size, names)
             }
             if (errors.isNotEmpty()) {
-                _message.value = "导入失败：" + errors.distinct().joinToString("；")
+                _message.value = UserMessage(getApplication<Application>().getString(R.string.toast_import_failed) + errors.distinct().joinToString("; "))
             }
         }
     }
@@ -230,7 +237,7 @@ class ProbeViewModel @Inject constructor(
         viewModelScope.launch {
             jobRepository.cancelJob(job.id)
             PrintForegroundService.cancel(getApplication())
-            _message.value = "已取消：${job.fileName}"
+            _message.value = msg(R.string.toast_cancelled_file, job.fileName)
         }
     }
 
@@ -239,7 +246,7 @@ class ProbeViewModel @Inject constructor(
         viewModelScope.launch {
             jobRepository.cancelAllActive()
             PrintForegroundService.cancelAll(getApplication())
-            _message.value = "已取消全部待打印任务"
+            _message.value = msg(R.string.toast_pending_cancel_all)
         }
     }
 
@@ -259,9 +266,9 @@ class ProbeViewModel @Inject constructor(
                 )
                 jobRepository.insert(job)
                 PrintForegroundService.start(getApplication())
-                _message.value = "正在重新打印…"
+                _message.value = msg(R.string.toast_reprinting)
             } catch (e: Exception) {
-                _message.value = "启动打印失败：${e.message}"
+                _message.value = msg(R.string.toast_start_failed, e.message.orEmpty())
             }
         }
     }

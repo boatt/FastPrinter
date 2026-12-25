@@ -1,5 +1,6 @@
 package com.zoro.mobileprinter.ui.screen
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,12 +37,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zoro.mobileprinter.R
+import com.zoro.mobileprinter.core.driver.CompatibleModel
+import com.zoro.mobileprinter.core.driver.CompatiblePrinterGroup
 import com.zoro.mobileprinter.core.driver.CompatiblePrinters
 import com.zoro.mobileprinter.core.driver.api.CompatibleLevel
+import com.zoro.mobileprinter.core.driver.api.DriverFamily
 import com.zoro.mobileprinter.core.driver.api.DriverResolution
+import com.zoro.mobileprinter.core.driver.api.ResolutionConfidence
 import com.zoro.mobileprinter.core.driver.catalog.CatalogEntry
 import com.zoro.mobileprinter.core.driver.catalog.PrinterCatalog
 
@@ -53,6 +60,59 @@ private val DiagWhite = Color(0xFFFFFFFF)
 private val DiagLine = Color(0xFFE8EFED)
 private val DiagBlue = Color(0xFF3B82C4)
 private val DiagAmber = Color(0xFFD98A2B)
+
+@StringRes
+private fun familyLabel(family: DriverFamily?): Int = when (family) {
+    DriverFamily.CANON_BJL -> R.string.family_canon_bjl
+    DriverFamily.PCL -> R.string.family_pcl
+    DriverFamily.ESC_POS -> R.string.family_esc_pos
+    DriverFamily.ESC_P2 -> R.string.family_esc_p2
+    DriverFamily.DPL -> R.string.family_dpl
+    DriverFamily.PDF_DIRECT -> R.string.family_pdf_direct
+    DriverFamily.DYESUB -> R.string.family_dyesub
+    DriverFamily.LEXMARK -> R.string.family_lexmark
+    DriverFamily.POSTSCRIPT -> R.string.family_postscript
+    null -> R.string.family_unknown
+}
+
+@StringRes
+private fun confidenceLabel(confidence: ResolutionConfidence): Int = when (confidence) {
+    ResolutionConfidence.EXACT_VID_PID -> R.string.conf_exact
+    ResolutionConfidence.DEVICE_ID -> R.string.conf_device_id
+    ResolutionConfidence.USB_CLASS -> R.string.conf_usb_class
+    ResolutionConfidence.VENDOR_HINT -> R.string.conf_vendor_hint
+    ResolutionConfidence.FALLBACK -> R.string.conf_fallback
+}
+
+@StringRes
+private fun levelLabel(level: CompatibleLevel): Int = when (level) {
+    CompatibleLevel.VERIFIED -> R.string.diag_verified
+    CompatibleLevel.STANDARD -> R.string.diag_standard
+    CompatibleLevel.FAMILY -> R.string.diag_family
+    CompatibleLevel.CATALOG -> R.string.diag_catalog_only
+}
+
+@Composable
+private fun reasonText(resolution: DriverResolution): String {
+    val args = resolution.reasonArgs.map { arg ->
+        val family = runCatching { DriverFamily.valueOf(arg) }.getOrNull()
+        if (family != null) stringResource(familyLabel(family)) else arg
+    }
+    val resId = when (resolution.reasonKey) {
+        "diag_reason_exact" -> R.string.diag_reason_exact
+        "diag_reason_catalog" -> R.string.diag_reason_catalog
+        "diag_reason_catalog_locked" -> R.string.diag_reason_catalog_locked
+        "diag_reason_hint" -> R.string.diag_reason_hint
+        "diag_reason_usb_pcl" -> R.string.diag_reason_usb_pcl
+        "diag_reason_usb_ps" -> R.string.diag_reason_usb_ps
+        "diag_reason_usb_pdf" -> R.string.diag_reason_usb_pdf
+        "diag_reason_usb_ipp" -> R.string.diag_reason_usb_ipp
+        "diag_reason_canon_vendor" -> R.string.diag_reason_canon_vendor
+        "diag_reason_escpos" -> R.string.diag_reason_escpos
+        else -> R.string.diag_reason_fallback
+    }
+    return if (args.isEmpty()) stringResource(resId) else stringResource(resId, *args.toTypedArray())
+}
 
 /** 设备诊断二级页：顶部诊断状态，下方内置 Gutenprint 完整机型库检索与兼容清单。 */
 @Composable
@@ -82,14 +142,14 @@ fun DiagnoseScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "返回", onBack)
+            CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), onBack)
             Spacer(Modifier.width(12.dp))
-            Text("设备诊断", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = DiagInk)
+            Text(stringResource(R.string.diag_title), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = DiagInk)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onRecheck) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = DiagGreen)
                 Spacer(Modifier.width(4.dp))
-                Text("重新检查", fontSize = 14.sp, color = DiagGreen)
+                Text(stringResource(R.string.diag_recheck), fontSize = 14.sp, color = DiagGreen)
             }
         }
 
@@ -111,32 +171,32 @@ fun DiagnoseScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (connected) "打印机已连接" else "等待连接打印机",
+                        if (connected) stringResource(R.string.diag_printer_connected) else stringResource(R.string.diag_waiting),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = DiagInk,
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                diagLine("当前设备", deviceName ?: "未检测到 USB 打印机")
+                diagLine(stringResource(R.string.diag_current), deviceName ?: stringResource(R.string.diag_none))
                 if (vendorId != null && productId != null) {
-                    diagLine("USB 标识", "VID 0x%04X · PID 0x%04X".format(vendorId, productId))
+                    diagLine(stringResource(R.string.diag_usb_id), "VID 0x%04X · PID 0x%04X".format(vendorId, productId))
                 }
                 resolution?.let { r ->
-                    diagLine("匹配驱动", r.family?.label ?: r.protocol.label)
-                    diagLine("识别方式", r.confidence.label)
-                    diagLine("兼容等级", r.compatibilityLevel.label)
+                    diagLine(stringResource(R.string.diag_match), stringResource(familyLabel(r.family)))
+                    diagLine(stringResource(R.string.diag_detect), stringResource(confidenceLabel(r.confidence)))
+                    diagLine(stringResource(R.string.diag_compat), stringResource(levelLabel(r.compatibilityLevel)))
                     Spacer(Modifier.height(6.dp))
-                    Text(r.reason, fontSize = 12.sp, color = DiagMuted, lineHeight = 18.sp)
+                    Text(reasonText(r), fontSize = 12.sp, color = DiagMuted, lineHeight = 18.sp)
                 }
             }
         }
 
         Spacer(Modifier.height(20.dp))
-        Text("已兼容打印机", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DiagInk)
+        Text(stringResource(R.string.diag_catalog), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DiagInk)
         Spacer(Modifier.height(4.dp))
         Text(
-            "${groups.size} 类驱动 · 机型库收录 ${catalog.totalModels} 款",
+            stringResource(R.string.diag_groups, groups.size, catalog.totalModels),
             fontSize = 13.sp,
             color = DiagMuted,
         )
@@ -145,7 +205,7 @@ fun DiagnoseScreen(
         TextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("搜索品牌或型号，如 MG2500 / LaserJet / XP-240", fontSize = 13.sp, color = DiagMuted) },
+            placeholder = { Text(stringResource(R.string.diag_search), fontSize = 13.sp, color = DiagMuted) },
             singleLine = true,
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = DiagMuted, modifier = Modifier.size(18.dp)) },
             modifier = Modifier
@@ -166,7 +226,7 @@ fun DiagnoseScreen(
             if (keyword.isNotEmpty()) {
                 if (searchResults.isEmpty()) {
                     item {
-                        Text("机型库中没有找到「$keyword」", fontSize = 14.sp, color = DiagMuted, modifier = Modifier.padding(vertical = 20.dp))
+                        Text(stringResource(R.string.diag_no_result, keyword), fontSize = 14.sp, color = DiagMuted, modifier = Modifier.padding(vertical = 20.dp))
                     }
                 } else {
                     items(searchResults, key = { it.driver + it.name }) { entry ->
@@ -174,7 +234,7 @@ fun DiagnoseScreen(
                     }
                     item {
                         Text(
-                            "最多显示 120 条结果，可输入更完整的型号缩小范围。",
+                            stringResource(R.string.diag_max_results),
                             fontSize = 12.sp,
                             color = DiagMuted,
                             modifier = Modifier.padding(vertical = 14.dp),
@@ -182,15 +242,15 @@ fun DiagnoseScreen(
                     }
                 }
             } else {
-                items(groups, key = { it.title }) { group ->
+                items(groups, key = { it.titleRes }) { group ->
                     CompatibleGroupCard(group)
                     Spacer(Modifier.height(12.dp))
                 }
                 item {
                     Text(
-                        "说明：机型数据取自 Gutenprint 公开机型库（GPL-2.0+），仅收录事实性型号信息。\n" +
-                            "「真机已验证」= 已实际出纸；「标准协议通用」= 按公开标准实现，未逐台实测；" +
-                            "「同系列相近」= 与已验证机型共用驱动家族；「机型库收录」= 驱动尚未开放或待验证。",
+                        stringResource(R.string.diag_license) + "\n" +
+                            stringResource(R.string.diag_note1) +
+                            stringResource(R.string.diag_note2),
                         fontSize = 12.sp,
                         color = DiagMuted,
                         lineHeight = 18.sp,
@@ -213,7 +273,7 @@ private fun diagLine(label: String, value: String) {
 }
 
 @Composable
-private fun CompatibleGroupCard(group: com.zoro.mobileprinter.core.driver.CompatiblePrinterGroup) {
+private fun CompatibleGroupCard(group: CompatiblePrinterGroup) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -222,45 +282,45 @@ private fun CompatibleGroupCard(group: com.zoro.mobileprinter.core.driver.Compat
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(group.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DiagInk, modifier = Modifier.weight(1f))
+                Text(stringResource(group.titleRes), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DiagInk, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                LevelBadge("收录 ${group.catalogCount} 款", DiagBlue, Color(0xFFE6F0FF))
+                LevelBadge(stringResource(R.string.diag_collected, group.catalogCount), DiagBlue, Color(0xFFE6F0FF))
             }
             Spacer(Modifier.height(4.dp))
-            Text(group.summary, fontSize = 12.sp, color = DiagMuted, lineHeight = 18.sp)
+            Text(stringResource(group.summaryRes), fontSize = 12.sp, color = DiagMuted, lineHeight = 18.sp)
             Spacer(Modifier.height(10.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(DiagLine))
             group.models.forEach { model ->
                 Spacer(Modifier.height(10.dp))
-                CompatibleModelRow(model.name, model.level, model.note)
+                CompatibleModelRow(model)
             }
             if (group.catalogCount > group.models.size) {
                 Spacer(Modifier.height(8.dp))
-                Text("搜索型号可查看本类全部 ${group.catalogCount} 款机型", fontSize = 11.sp, color = DiagMuted)
+                Text(stringResource(R.string.diag_search_more, group.catalogCount), fontSize = 11.sp, color = DiagMuted)
             }
         }
     }
 }
 
 @Composable
-private fun CompatibleModelRow(name: String, level: CompatibleLevel, note: String = "") {
+private fun CompatibleModelRow(model: CompatibleModel) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Box(
             Modifier
                 .size(6.dp)
                 .padding(top = 7.dp)
                 .clip(CircleShape)
-                .background(levelColor(level)),
+                .background(levelColor(model.level)),
         )
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, fontSize = 14.sp, color = DiagInk, lineHeight = 20.sp)
-            if (note.isNotBlank()) {
-                Text(note, fontSize = 12.sp, color = DiagMuted, lineHeight = 17.sp)
+            Text(model.name, fontSize = 14.sp, color = DiagInk, lineHeight = 20.sp)
+            if (model.noteRes != 0) {
+                Text(stringResource(model.noteRes), fontSize = 12.sp, color = DiagMuted, lineHeight = 17.sp)
             }
         }
         Spacer(Modifier.width(8.dp))
-        LevelBadge(level.label, levelColor(level), levelBg(level))
+        LevelBadge(stringResource(levelLabel(model.level)), levelColor(model.level), levelBg(model.level))
     }
 }
 
@@ -268,8 +328,8 @@ private fun CompatibleModelRow(name: String, level: CompatibleLevel, note: Strin
 private fun CatalogModelRow(entry: CatalogEntry, level: CompatibleLevel) {
     val subtitle = buildList {
         if (entry.manufacturer.isNotBlank()) add(entry.manufacturer)
-        add(entry.driverFamily?.label ?: entry.family)
-        if (entry.experimental) add("Gutenprint 标注实验性")
+        add(stringResource(familyLabel(entry.driverFamily)))
+        if (entry.experimental) add(stringResource(R.string.diag_experimental))
     }.joinToString(" · ")
     Card(
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -281,7 +341,7 @@ private fun CatalogModelRow(entry: CatalogEntry, level: CompatibleLevel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(entry.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = DiagInk, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                LevelBadge(level.label, levelColor(level), levelBg(level))
+                LevelBadge(stringResource(levelLabel(level)), levelColor(level), levelBg(level))
             }
             Spacer(Modifier.height(3.dp))
             Text(subtitle, fontSize = 11.sp, color = DiagMuted)

@@ -1,6 +1,7 @@
 package com.zoro.mobileprinter.core.settings
 
 import android.content.Context
+import com.zoro.mobileprinter.core.i18n.AppLanguage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,6 +50,13 @@ class PrintSettings @Inject constructor(
             prefs.edit().putBoolean(KEY_PRINT_PREVIEW, value).apply()
         }
 
+    /** 界面与网页打印语言：默认简体中文，切换后持久化保存。 */
+    var language: String
+        get() = prefs.getString(KEY_LANGUAGE, AppLanguage.ZH_CN.tag) ?: AppLanguage.ZH_CN.tag
+        set(value) {
+            prefs.edit().putString(KEY_LANGUAGE, AppLanguage.fromTag(value).tag).apply()
+        }
+
     companion object {
         private const val PREFS_NAME = "kuaiyin_print_settings"
         private const val KEY_MONOCHROME = "monochrome"
@@ -56,6 +64,7 @@ class PrintSettings @Inject constructor(
         private const val KEY_WEB_SERVER = "web_server_enabled"
         private const val KEY_PEER_SHARE = "peer_share_enabled"
         private const val KEY_PRINT_PREVIEW = "print_preview_enabled"
+        private const val KEY_LANGUAGE = "app_language"
         const val MAX_COPIES = 20
     }
 }

@@ -1,5 +1,7 @@
 package com.zoro.mobileprinter.ui.screen
 
+import com.zoro.mobileprinter.R
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -50,6 +52,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,15 +80,14 @@ private val Line = Color(0xFFE8EFED)
 /** 面向普通用户的设备状态灯效：颜色、节奏与一眼能懂的提示语。 */
 enum class DeviceStatus(
     val lightColor: Color,
-    val label: String,
-    val lightEffect: String,
+    @param:StringRes val labelRes: Int,
 ) {
-    BOOTING(Color(0xFF9AAAB0), "正在启动", "白色慢呼吸"),
-    PRINTER_MISSING(Color(0xFFF09A38), "检查 USB 或打印机电源", "橙色常亮"),
-    DRIVER_MISMATCH(Color(0xFFF09A38), "型号未匹配，正在后台处理", "橙色慢呼吸"),
-    READY(Color(0xFF2FB583), "可以打印", "绿色微亮"),
-    PRINTING(Color(0xFF2FB583), "正在处理打印任务", "绿色快呼吸"),
-    FAULT(Color(0xFFE05252), "打印故障，点设备诊断", "红色双闪"),
+    BOOTING(Color(0xFF9AAAB0), R.string.status_booting),
+    PRINTER_MISSING(Color(0xFFF09A38), R.string.status_missing),
+    DRIVER_MISMATCH(Color(0xFFF09A38), R.string.status_mismatch),
+    READY(Color(0xFF2FB583), R.string.status_ready),
+    PRINTING(Color(0xFF2FB583), R.string.status_printing),
+    FAULT(Color(0xFFE05252), R.string.status_fault),
 }
 
 data class HomeState(
@@ -94,7 +96,6 @@ data class HomeState(
     val connectionText: String,
     val todayPages: Int,
     val message: String?,
-    val statusLabel: String? = null,
     val historyCount: Int = 0,
     val activeCount: Int = 0,
     val deviceStatus: DeviceStatus = DeviceStatus.READY,
@@ -140,11 +141,11 @@ fun HomeScreen(
                 Icon(Icons.Rounded.Print, contentDescription = null, tint = White, modifier = Modifier.size(26.dp))
             }
             Spacer(Modifier.width(12.dp))
-            Text("快印", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text(stringResource(R.string.app_name), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Ink)
             Spacer(Modifier.weight(1f))
-            CircleIconButton(Icons.AutoMirrored.Rounded.HelpOutline, "帮助", onHelp)
+            CircleIconButton(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.help), onHelp)
             Spacer(Modifier.width(8.dp))
-            CircleIconButton(Icons.Rounded.Settings, "设置", onSettings)
+            CircleIconButton(Icons.Rounded.Settings, stringResource(R.string.settings), onSettings)
         }
 
         // 网页打印开关一开启就紧跟标题显示提示条，关闭即消失；小 X 仅临时隐藏，不影响服务
@@ -171,7 +172,7 @@ fun HomeScreen(
             ) {
                 Text(msg, fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                Text("关闭", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Green)
+                Text(stringResource(R.string.close), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Green)
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -194,7 +195,7 @@ fun HomeScreen(
                         StatusLight(state.deviceStatus)
                         Spacer(Modifier.width(7.dp))
                         Text(
-                            state.statusLabel ?: state.deviceStatus.label,
+                            stringResource(state.deviceStatus.labelRes),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = Ink,
@@ -225,16 +226,16 @@ fun HomeScreen(
                     Spacer(Modifier.height(16.dp))
                     Row {
                         Column(Modifier.weight(1f)) {
-                            Text("连接方式", fontSize = 13.sp, color = Muted)
+                            Text(stringResource(R.string.home_connection), fontSize = 13.sp, color = Muted)
                             Spacer(Modifier.height(4.dp))
-                            Text(if (state.connected) "USB 直连" else "未连接", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                            Text(if (state.connected) stringResource(R.string.home_usb_direct) else stringResource(R.string.home_not_connected), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                         }
                         Box(Modifier.width(1.dp).height(44.dp).background(White.copy(alpha = 0.7f)))
                         Spacer(Modifier.width(18.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("今日已打印", fontSize = 13.sp, color = Muted)
+                            Text(stringResource(R.string.home_today), fontSize = 13.sp, color = Muted)
                             Spacer(Modifier.height(4.dp))
-                            Text("${state.todayPages} 页", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                            Text(stringResource(R.string.home_pages, state.todayPages), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                         }
                     }
                 }
@@ -256,22 +257,22 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f),
                 filled = true,
                 icon = Icons.Rounded.Description,
-                title = "文件打印",
-                subtitle = "PDF / JPG / PNG",
+                title = stringResource(R.string.home_print_file),
+                subtitle = stringResource(R.string.home_print_file_sub),
                 onClick = onPickFile,
             )
             BigActionCard(
                 modifier = Modifier.weight(1f),
                 filled = false,
                 icon = Icons.Rounded.Print,
-                title = "打印测试页",
-                subtitle = "检查打印效果",
+                title = stringResource(R.string.home_test_page),
+                subtitle = stringResource(R.string.home_test_page_sub),
                 onClick = onTestPage,
             )
         }
 
         Spacer(Modifier.height(26.dp))
-        Text("设备管理", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text(stringResource(R.string.home_device_manager), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
         Spacer(Modifier.height(12.dp))
 
         Card(
@@ -285,8 +286,8 @@ fun HomeScreen(
                     icon = Icons.AutoMirrored.Rounded.HelpOutline,
                     iconBg = Color(0xFFEFE6FF),
                     iconTint = Color(0xFF8B63D6),
-                    title = "设备诊断",
-                    value = if (state.connected) "一切正常" else "点此检查",
+                    title = stringResource(R.string.diag_title),
+                    value = if (state.connected) stringResource(R.string.toast_all_ok) else stringResource(R.string.home_check),
                     onClick = onDiagnose,
                 )
                 Divider()
@@ -294,11 +295,11 @@ fun HomeScreen(
                     icon = Icons.Rounded.History,
                     iconBg = Color(0xFFE6F7F0),
                     iconTint = Green,
-                    title = "打印记录",
+                    title = stringResource(R.string.hist_title),
                     value = when {
-                        state.activeCount > 0 -> "打印中 ${state.activeCount} 个"
-                        state.historyCount > 0 -> "${state.historyCount} 条记录"
-                        else -> "查看全部"
+                        state.activeCount > 0 -> stringResource(R.string.home_printing_count, state.activeCount)
+                        state.historyCount > 0 -> stringResource(R.string.home_history_count, state.historyCount)
+                        else -> stringResource(R.string.home_view_all)
                     },
                     onClick = onHistory,
                 )
@@ -307,8 +308,8 @@ fun HomeScreen(
                     icon = Icons.Rounded.Language,
                     iconBg = Color(0xFFE6F0FF),
                     iconTint = Color(0xFF3B82C4),
-                    title = "网页打印",
-                    value = if (state.webServerOn) "已开启" else "局域网传文件",
+                    title = stringResource(R.string.web_title),
+                    value = if (state.webServerOn) stringResource(R.string.home_web_on) else stringResource(R.string.home_web_off),
                     onClick = onWebPrint,
                 )
                 Divider()
@@ -316,8 +317,8 @@ fun HomeScreen(
                     icon = Icons.Rounded.Smartphone,
                     iconBg = Color(0xFFE6F7F0),
                     iconTint = Green,
-                    title = "手机互传",
-                    value = if (state.peerDeviceCount > 0) "${state.peerDeviceCount} 台附近手机" else "发给另一台手机",
+                    title = stringResource(R.string.peer_title),
+                    value = if (state.peerDeviceCount > 0) stringResource(R.string.home_peer_count, state.peerDeviceCount) else stringResource(R.string.home_peer_off),
                     onClick = onPeerShare,
                 )
             }
@@ -349,7 +350,7 @@ private fun WirelessBanner(
         )
         Spacer(Modifier.width(9.dp))
         Text(
-            "无线打印已开启",
+            stringResource(R.string.home_wireless_on),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color(0xFF136F4C),
@@ -365,7 +366,7 @@ private fun WirelessBanner(
         ) {
             Icon(
                 Icons.Rounded.ContentCopy,
-                contentDescription = "复制无线打印地址",
+                contentDescription = stringResource(R.string.home_copy_wireless),
                 tint = Color(0xFF136F4C),
                 modifier = Modifier.size(18.dp),
             )
@@ -379,7 +380,7 @@ private fun WirelessBanner(
         ) {
             Icon(
                 Icons.Rounded.Close,
-                contentDescription = "临时关闭提示",
+                contentDescription = stringResource(R.string.home_temp_hide),
                 tint = Muted,
                 modifier = Modifier.size(18.dp),
             )
@@ -618,66 +619,6 @@ private fun PrinterIllustration(modifier: Modifier) {
 }
 
 @Composable
-fun SettingsDialog(
-    monochrome: Boolean,
-    copies: Int,
-    printPreview: Boolean,
-    onMonochromeChange: (Boolean) -> Unit,
-    onCopiesChange: (Int) -> Unit,
-    onPrintPreviewChange: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("打印设置", fontWeight = FontWeight.Bold, color = Ink, fontSize = 20.sp) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("颜色", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Muted)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ChoiceChip("黑白", monochrome, Modifier.weight(1f)) { onMonochromeChange(true) }
-                    ChoiceChip("彩色", !monochrome, Modifier.weight(1f)) { onMonochromeChange(false) }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text("打印几份", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Muted)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(1, 2, 3).forEach { n ->
-                        ChoiceChip("$n 份", copies == n, Modifier.weight(1f)) { onCopiesChange(n) }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "打印预览",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Ink,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = printPreview,
-                        onCheckedChange = onPrintPreviewChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = White,
-                            checkedTrackColor = Green,
-                            uncheckedThumbColor = White,
-                            uncheckedTrackColor = Color(0xFFCFDCD7),
-                        ),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                Text("完成", color = White)
-            }
-        },
-    )
-}
-
-@Composable
 fun WebPrintDialog(
     enabled: Boolean,
     address: String?,
@@ -691,7 +632,7 @@ fun WebPrintDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("网页打印", fontWeight = FontWeight.Bold, color = Ink, fontSize = 20.sp) },
+        title = { Text(stringResource(R.string.web_title), fontWeight = FontWeight.Bold, color = Ink, fontSize = 20.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
@@ -699,8 +640,8 @@ fun WebPrintDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("开启网页打印", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Ink)
-                        Text("让同一 Wi-Fi 的设备发文件到手机打印", fontSize = 13.sp, color = Muted)
+                        Text(stringResource(R.string.web_enable), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Ink)
+                        Text(stringResource(R.string.web_enable_desc), fontSize = 13.sp, color = Muted)
                     }
                     Switch(
                         checked = enabled,
@@ -723,16 +664,16 @@ fun WebPrintDialog(
                             .padding(horizontal = 14.dp, vertical = 14.dp),
                     ) {
                         Column {
-                            Text("在浏览器打开这个地址", fontSize = 13.sp, color = Muted)
+                            Text(stringResource(R.string.web_open_address), fontSize = 13.sp, color = Muted)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                address ?: "正在获取局域网地址…",
+                                address ?: stringResource(R.string.web_getting_address),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Ink,
                             )
                             Spacer(Modifier.height(4.dp))
-                            Text("点一下可复制", fontSize = 12.sp, color = Green)
+                            Text(stringResource(R.string.web_tap_copy), fontSize = 12.sp, color = Green)
                         }
                     }
                     Row(
@@ -746,36 +687,35 @@ fun WebPrintDialog(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                if (keepAliveOk) "电池优化已关闭" else "锁屏可能被系统暂停",
+                                if (keepAliveOk) stringResource(R.string.toast_battery_off) else stringResource(R.string.web_sleep_warn),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (keepAliveOk) Color(0xFF136F4C) else Color(0xFF9A5B12),
                             )
                             Text(
-                                if (keepAliveOk) "点此设置自启动 / 后台运行" else "点此允许后台运行、关闭电池优化",
+                                if (keepAliveOk) stringResource(R.string.web_battery_hint) else stringResource(R.string.web_sleep_action),
                                 fontSize = 12.sp,
                                 color = Muted,
                             )
                         }
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (keepAliveOk) "设置" else "去开启",
+                            if (keepAliveOk) stringResource(R.string.settings) else stringResource(R.string.go_enable),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (keepAliveOk) Green else Color(0xFFB86B14),
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TextButton(onClick = onCopyAddress) { Text("复制地址", color = Green) }
-                        TextButton(onClick = onOpenBrowser) { Text("打开网页", color = Green) }
+                        TextButton(onClick = onCopyAddress) { Text(stringResource(R.string.copy_address), color = Green) }
+                        TextButton(onClick = onOpenBrowser) { Text(stringResource(R.string.open_web), color = Green) }
                     }
                 }
                 if (error != null) {
                     Text(error, fontSize = 13.sp, color = Color(0xFFC64545))
                 }
                 Text(
-                    "用法：电脑、平板或其他手机连上同一个 Wi-Fi，打开上面的网页，选照片或 PDF 点「开始打印」，文件会直接送到这台手机出纸。颜色和份数可在网页上选，不用装任何软件。\n" +
-                        "锁屏也能继续打印和传文件：在系统设置里给「快印」允许后台运行、允许自启动、锁定后台并关闭电池优化；打印过程中请勿拔插 USB 线。",
+                    stringResource(R.string.web_usage) + "\n" + stringResource(R.string.web_keepalive),
                     fontSize = 13.sp,
                     color = Muted,
                     lineHeight = 20.sp,
@@ -784,36 +724,17 @@ fun WebPrintDialog(
         },
         confirmButton = {
             Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                Text("完成", color = White)
+                Text(stringResource(R.string.done), color = White)
             }
         },
     )
 }
 
 @Composable
-private fun ChoiceChip(
-    label: String,
-    selected: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Green else Line)
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (selected) White else Ink)
-    }
-}
-
-@Composable
 fun SimpleInfoDialog(
     title: String,
     body: String,
-    confirmLabel: String = "知道了",
+    confirmLabel: String = stringResource(R.string.got_it),
     onDismiss: () -> Unit,
     extraAction: (() -> Unit)? = null,
     extraLabel: String? = null,
@@ -829,7 +750,7 @@ fun SimpleInfoDialog(
             ) { Text(confirmLabel, color = White) }
         },
         dismissButton = if (extraAction != null) {
-            { TextButton(onClick = extraAction) { Text(extraLabel ?: "重试", color = Green) } }
+            { TextButton(onClick = extraAction) { Text(extraLabel ?: stringResource(R.string.retry), color = Green) } }
         } else null,
     )
 }

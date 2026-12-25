@@ -1,6 +1,6 @@
 # 快印 FastPrinter
 
-> **手机插上 OTG 线就能直接打印。** 不需要电脑、不需要服务器、不需要云账号，也不拉起 PrintHand / PrinterShare。自研 Canon GDI 私有协议驱动，真机出纸验证；Release APK 仅 **1.3 MB**，冷启动 **0.22~0.36 秒**。
+> **手机插上 OTG 线就能直接打印。** 不需要电脑、不需要服务器、不需要云账号，也不使用 PrintHand / PrinterShare等。自研 Canon GDI 私有协议驱动，真机出纸验证；Release APK 仅 **1.3 MB**，冷启动 **0.22~0.36 秒**。
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF)
 
@@ -22,7 +22,7 @@
 
 ## 为什么做这个项目
 
-现有的手机打印 App 大多有三个问题：要么只是拉起 PrintHand / PrinterShare 等第三方驱动，要么界面复杂到老人和小孩根本不会用，要么把厂商私有打印协议当成黑盒。而 Canon PIXMA 这类 GDI 机型长期没有开放标准协议，普通 USB Bulk 发送 ESC/POS 或 PCL 只会吐白纸。
+现有的手机打印 App 大多有三个问题：要么使用 PrintHand / PrinterShare 等第三方驱动(收费且UI过时)，要么界面复杂到老人和小孩根本不会用，要么把厂商私有打印协议当成黑盒。而 Canon PIXMA 这类 GDI 机型长期没有开放标准协议，普通 USB Bulk 发送 ESC/POS 或 PCL 只会吐白纸。
 
 快印从零实现 USB Host 传输与 Canon MG2500 的 GDI/BJL 光栅命令流，在真机上完成出纸验证；再向上抽出统一的驱动抽象，把局域网网页打印、手机互传、微信分享、本地文件这几条入口收敛到同一套协议决策链。
 

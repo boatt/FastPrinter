@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -148,6 +149,15 @@ class MainActivity : ComponentActivity() {
         val launchIntent = intent
         setContent {
             MobilePrinterTheme {
+                // 二级页面拦截系统返回手势（含屏幕边缘滑动），只退回首页而不是直接退出 Activity 回桌面。
+                // 放在页面内容之前注册，保证弹窗（语言选择、预览、互传等）自身的返回处理优先级更高。
+                BackHandler(enabled = showSettings || showHistory || showDiagnose) {
+                    when {
+                        showSettings -> showSettings = false
+                        showHistory -> showHistory = false
+                        showDiagnose -> showDiagnose = false
+                    }
+                }
                 val devices by vm.devices.collectAsState()
                 val connection by vm.connection.collectAsState()
                 when {

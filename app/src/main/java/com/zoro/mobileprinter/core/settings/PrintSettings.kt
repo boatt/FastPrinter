@@ -12,7 +12,9 @@ class PrintSettings @Inject constructor(
     @ApplicationContext context: Context,
 ) {
 
-    private val prefs = context.applicationContext.getSharedPreferences(
+    // 注意：Application.attachBaseContext 阶段 applicationContext 尚未就绪，
+    // 必须直接用传入的 Context 访问 SharedPreferences，否则启动即 NPE。
+    private val prefs = context.getSharedPreferences(
         PREFS_NAME,
         Context.MODE_PRIVATE,
     )

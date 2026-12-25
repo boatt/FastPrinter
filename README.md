@@ -2,21 +2,7 @@
 
 > **手机插上 OTG 线就能直接打印。** 不需要电脑、不需要服务器、不需要云账号，也不使用 PrintHand / PrinterShare等。自研 Canon GDI 私有协议驱动，真机出纸验证；Release APK 仅 **1.3 MB**，冷启动 **0.22~0.36 秒**。
 
-![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF)
-
-
-
-![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material3-4285F4)
-
-![SDK](https://img.shields.io/badge/minSdk-26%20%7C%20targetSdk%2035-34A853)
-
-![APK](https://img.shields.io/badge/Release%20APK-1.3%20MB-00BFA5)
-
-![Version](https://img.shields.io/badge/version-0.2.0-1E88E5)
-
-![Catalog](https://img.shields.io/badge/Gutenprint%20Catalog-3566%20models-F57C00)
-
-![License](https://img.shields.io/badge/License-Apache%202.0%20%2B%20GPL2%2FLGPL2%20linking%20exception-1E88E5)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF)  ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material3-4285F4)  ![SDK](https://img.shields.io/badge/minSdk-26%20%7C%20targetSdk%2035-34A853)  ![APK](https://img.shields.io/badge/Release%20APK-1.3%20MB-00BFA5)  ![Version](https://img.shields.io/badge/version-0.2.0-1E88E5)  ![Catalog](https://img.shields.io/badge/Gutenprint%20Catalog-3566%20models-F57C00)  ![License](https://img.shields.io/badge/License-Apache%202.0-1E88E5)
 
 ---
 
@@ -32,7 +18,14 @@
 
 真机截图（OPPO PKC110，Release 0.2.0）：
 
-<table><tr><td><img src="docs/screenshots/home.png" alt="快印首页" data-type="Image"></td><td><img src="docs/screenshots/diagnose.png" alt="设备诊断与兼容机型目录" data-type="Image"></td></tr><tr><td><p>首页：状态灯、两个大卡片、无线打印地址条与极简导航</p></td><td><p>设备诊断：USB 连接信息、匹配驱动与 3566 款机型目录</p></td></tr></table>
+<table>
+<tr><td><img src="docs/screenshots/home.png" alt="快印首页" data-type="Image"></td><td><img src="docs/screenshots/preview.png" alt="打印预览弹窗" data-type="Image"></td></tr>
+<tr><td><p>首页：状态灯、两个大卡片、无线打印地址条与极简导航</p></td><td><p>打印预览：白底等比预览、黑白/彩色与份数、10 秒无操作自动打印</p></td></tr>
+<tr><td><img src="docs/screenshots/web-print.png" alt="网页打印弹窗（已开启）" data-type="Image"></td><td><img src="docs/screenshots/peer-share.png" alt="手机互传弹窗" data-type="Image"></td></tr>
+<tr><td><p>网页打印：开启后显示局域网地址，同 Wi-Fi 浏览器直接传文件</p></td><td><p>手机互传：发现附近手机、后台接收开关与一键发送</p></td></tr>
+<tr><td><img src="docs/screenshots/history.png" alt="打印记录页" data-type="Image"></td><td><img src="docs/screenshots/diagnose.png" alt="设备诊断与兼容机型目录" data-type="Image"></td></tr>
+<tr><td><p>打印记录：待打印 / 打印中 / 已完成 / 失败分组与一键重打</p></td><td><p>设备诊断：USB 连接信息、匹配驱动与 3566 款机型目录</p></td></tr>
+</table>
 
 ## 核心特性
 
@@ -90,7 +83,7 @@
 | APK 体积   | **1.3 MB**（1 个 dex） | R8 + 资源压缩 + ABI 收窄 |
 | 冷启动 TTID | **220~362 ms**      | 测试机型OPPO PKC110    |
 | 真实源码     | 780 KB / 8357 行     | 不含构建缓存             |
-| 单元测试     | 33 个全绿              | 编码器、抖动、协议解析、互传、导入  |
+| 单元测试     | 36 个全绿              | 编码器、抖动、协议解析、互传、导入、预览计时 |
 
 ## 架构
 
@@ -112,7 +105,7 @@ flowchart LR
 关键目录：
 
 ```text
-app/src/main/java/com/example/mobileprinter/
+app/src/main/java/com/zoro/mobileprinter/
 ├── core/
 │   ├── driver/
 │   │   ├── api/           # PrintTransport / PageEncoder / RasterPage / DitherEngine / DriverProfile
